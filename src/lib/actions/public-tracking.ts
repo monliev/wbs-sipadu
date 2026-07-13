@@ -1,0 +1,144 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+const messageSchema = z.object({
+    laporanId: z.string().uuid(),
+    text: z.string().min(1).max(1000),
+});
+
+const nudgeSchema = z.object({
+    laporanId: z.string().uuid(),
+});
+
+const ratingSchema = z.object({
+    laporanId: z.string().uuid(),
+    rating: z.number().min(1).max(5),
+    review: z.string().max(500),
+});
+
+// Simple in-memory rate limiter (per IP would be better, but this is a start)
+const rateLimitMap = new Map<string, number>();
+
+function checkRateLimit(key: string, limitMs: number) {
+    const now = Date.now();
+    const last = rateLimitMap.get(key) || 0;
+    if (now - last < limitMs) {
+        throw new Error("Terlalu banyak permintaan. Silakan coba lagi nanti.");
+    }
+    rateLimitMap.set(key, now);
+}
+
+export async function getPublicReportDetail(kode: string) {
+    return await prisma.laporan.findUnique({
+        where: { kode },
+        select: {
+            id: true,
+            kode: true,
+            judul: true,
+            uraian: true,
+            status: true,
+            created_at: true,
+            last_nudge_at: true,
+            rating: true,
+            ulasan: true,
+            is_anonim: true,
+            nama_pelapor: true,
+            opd: {
+                select: { nama: true, singkatan: true }
+            },
+            pesan: {
+                where: { is_internal: false },
+                orderBy: { created_at: "asc" },
+                select: {
+                    id: true,
+                    teks: true,
+                    created_at: true,
+                    user_id: true,
+                }
+            },
+            lampiran: {
+                select: {
+                    id: true,
+                    nama_file: true,
+                    url_storage: true,
+                    ukuran_bytes: true,
+                    mime_type: true
+                }
+            }
+        }
+    });
+}
+
+export async function sendPublicMessage(laporanId: string, text: string) {
+    const validated = messageSchema.parse({ laporanId, text });
+    checkRateLimit(`msg-${laporanId}`, 5000); // 5s cooldown per report thread
+
+    const message = await prisma.pesan.create({
+        data: {
+            laporan_id: validated.laporanId,
+            user_id: null,
+            teks: validated.text,
+            is_internal: false
+        } as any
+    });
+
+    revalidatePath("/laporan/cek");
+    return message;
+}
+
+export async function nudgeReport(laporanId: string) {
+    const validated = nudgeSchema.parse({ laporanId });
+
+    const report = await prisma.laporan.findUnique({
+        where: { id: validated.laporanId },
+        select: { last_nudge_at: true, kode: true }
+    });
+
+    if (!report) throw new Error("Laporan tidak ditemukan");
+
+    // Cooldown check: 24 hours
+    if (report.last_nudge_at) {
+        const diff = Date.now() - report.last_nudge_at.getTime();
+        const hours24 = 24 * 60 * 60 * 1000;
+        if (diff < hours24) {
+            throw new Error("Anda hanya dapat meminta update sekali setiap 24 jam.");
+        }
+    }
+
+    await prisma.laporan.update({
+        where: { id: laporanId },
+        data: { last_nudge_at: new Date() }
+    });
+
+    // Create Notification for assigned petugas or overall admins
+    await prisma.notifikasi.create({
+        data: {
+            laporan_id: laporanId,
+            jenis: "NUDGE",
+            isi: `Pelapor meminta update terbaru untuk laporan ${report.kode}.`,
+        }
+    });
+
+    revalidatePath("/laporan/cek");
+    return { success: true };
+}
+
+export async function submitReportRating(laporanId: string, rating: number, review: string) {
+    const validated = ratingSchema.parse({ laporanId, rating, review });
+    checkRateLimit(`rating-${laporanId}`, 60000); // 1 min cooldown
+
+    await prisma.laporan.update({
+        where: { id: validated.laporanId },
+        data: {
+            rating: validated.rating,
+            ulasan: validated.review,
+            status: "selesai" // Ensure it stays finished
+        }
+    });
+
+    revalidatePath("/laporan/cek");
+    return { success: true };
+}

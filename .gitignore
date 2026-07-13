@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+.env.production
+.env.local
+public/uploads/*
+!public/uploads/.gitkeep
+*.log
+.DS_Store
+*.zip
+icon/
+awstats-icon
+awstatsicons
+test-prisma.js

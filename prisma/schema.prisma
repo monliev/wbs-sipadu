@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id         String          @id @default(uuid())
+  nama       String
+  email      String?         @unique
+  no_hp      String
+  role       Role            @default(masyarakat)
+  provider   Provider
+  is_aktif   Boolean         @default(true)
+  created_at DateTime        @default(now())
+  updated_at DateTime        @updatedAt
+  password   String?
+  ditugaskan Laporan[]       @relation("PetugasLaporan")
+  laporan    Laporan[]       @relation("UserLaporan")
+  pesan      Pesan[]
+  riwayat    RiwayatStatus[]
+  opd_id     Int?
+  opd        OPD?            @relation("UserOPD", fields: [opd_id], references: [id])
+
+  @@map("users")
+}
+
+model Laporan {
+  id               String          @id @default(uuid())
+  kode             String          @unique
+  user_id          String?
+  jenis            LaporanJenis
+  judul            String
+  uraian           String @db.Text
+  opd_id           Int
+  tanggal_kejadian DateTime
+  status           LaporanStatus   @default(menunggu)
+  is_anonim        Boolean         @default(false)
+  no_hp_pelapor    String
+  nama_pelapor     String?
+  petugas_id       String?
+  sla_deadline     DateTime
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+  opd_spesifik     String?
+  last_nudge_at    DateTime?
+  rating           Int?
+  ulasan           String? @db.Text
+  lampiran         Lampiran[]
+  opd              OPD             @relation(fields: [opd_id], references: [id])
+  petugas          User?           @relation("PetugasLaporan", fields: [petugas_id], references: [id])
+  user             User?           @relation("UserLaporan", fields: [user_id], references: [id])
+  notifikasi       Notifikasi[]
+  pesan            Pesan[]
+  riwayat          RiwayatStatus[]
+
+  @@map("laporan")
+}
+
+model Lampiran {
+  id           String   @id @default(uuid())
+  laporan_id   String
+  nama_file    String
+  url_storage  String
+  ukuran_bytes Int
+  mime_type    String
+  created_at   DateTime @default(now())
+  laporan      Laporan  @relation(fields: [laporan_id], references: [id])
+
+  @@map("lampiran")
+}
+
+model Pesan {
+  id          String   @id @default(uuid())
+  laporan_id  String
+  user_id     String?
+  teks        String @db.Text
+  is_internal Boolean  @default(false)
+  created_at  DateTime @default(now())
+  laporan     Laporan  @relation(fields: [laporan_id], references: [id])
+  user        User?    @relation(fields: [user_id], references: [id])
+
+  @@map("pesan")
+}
+
+model RiwayatStatus {
+  id          String        @id @default(uuid())
+  laporan_id  String
+  status_lama LaporanStatus
+  status_baru LaporanStatus
+  catatan     String? @db.Text
+  changed_by  String
+  created_at  DateTime      @default(now())
+  user        User          @relation(fields: [changed_by], references: [id])
+  laporan     Laporan       @relation(fields: [laporan_id], references: [id])
+
+  @@map("riwayat_status")
+}
+
+model OPD {
+  id        Int       @id @default(autoincrement())
+  nama      String
+  singkatan String?
+  kategori  String
+  is_aktif  Boolean   @default(true)
+  laporan   Laporan[]
+  users     User[]    @relation("UserOPD")
+
+  @@map("opd")
+}
+
+model Notifikasi {
+  id           String   @id @default(uuid())
+  user_id      String?
+  laporan_id   String?
+  jenis        String
+  isi          String
+  status_kirim Boolean  @default(false)
+  created_at   DateTime @default(now())
+  laporan      Laporan? @relation(fields: [laporan_id], references: [id])
+
+  @@map("notifikasi")
+}
+
+enum Role {
+  masyarakat
+  asn
+  petugas
+  pimpinan
+}
+
+enum Provider {
+  google
+  whatsapp
+  email
+}
+
+enum LaporanJenis {
+  pengaduan
+  wbs
+  asn
+}
+
+enum LaporanStatus {
+  menunggu
+  verifikasi
+  proses
+  selesai
+  ditolak
+}

@@ -1,0 +1,85 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { LaporanFormData, LaporanSchema } from "@/types/laporan";
+import { revalidatePath } from "next/cache";
+import { nanoid } from "nanoid";
+import { notifyNewReport } from "./notifikasi";
+
+const submissionRateLimit = new Map<string, number>();
+
+export async function createLaporan(data: LaporanFormData, lampiran: Array<{ url: string; name: string; size: number; type: string }> = []) {
+    // Basic session-less rate limit (Global/IP based would be better in production)
+    // Here we use a dummy global key for simplicity in MVP
+    const now = Date.now();
+    const last = submissionRateLimit.get("global") || 0;
+    if (now - last < 10000) { // 10s between any submissions
+        throw new Error("Server sibuk. Harap tunggu 10 detik sebelum mengirim laporan baru.");
+    }
+    submissionRateLimit.set("global", now);
+
+    const validated = LaporanSchema.parse(data);
+    const year = new Date().getFullYear();
+
+    // Simple sequence for MVP (ideally use a DB sequence or count)
+    const count = await prisma.laporan.count({
+        where: {
+            created_at: {
+                gte: new Date(`${year}-01-01`),
+            }
+        }
+    });
+
+    const sequence = (count + 1).toString().padStart(4, "0");
+    const kode = `TRG-${year}-${sequence}`;
+
+    // Set 7 work days deadline
+    const slaDeadline = new Date();
+    let addedDays = 0;
+    while (addedDays < 7) {
+        slaDeadline.setDate(slaDeadline.getDate() + 1);
+        const day = slaDeadline.getDay();
+        if (day !== 0 && day !== 6) { // Skip Sat/Sun
+            addedDays++;
+        }
+    }
+
+    const laporan = await prisma.laporan.create({
+        data: {
+            kode,
+            jenis: validated.jenis,
+            judul: validated.judul,
+            uraian: validated.uraian,
+            opd_id: parseInt(validated.opd_id),
+            opd_spesifik: validated.opd_spesifik,
+            tanggal_kejadian: new Date(validated.tanggal_kejadian),
+            is_anonim: validated.is_anonim,
+            nama_pelapor: validated.nama_pelapor,
+            no_hp_pelapor: validated.no_hp_pelapor, // In real app, encrypt this
+            sla_deadline: slaDeadline,
+            status: "menunggu",
+            lampiran: {
+                create: lampiran.map(file => ({
+                    nama_file: file.name,
+                    url_storage: file.url,
+                    ukuran_bytes: file.size,
+                    mime_type: file.type
+                }))
+            }
+        }
+    });
+
+    revalidatePath("/admin");
+
+    // Non-blocking notification
+    notifyNewReport(laporan).catch(err => console.error("Notification failed:", err));
+
+    return { success: true, kode: laporan.kode };
+}
+
+export async function getOPDs() {
+    return await prisma.oPD.findMany({
+        where: { is_aktif: true },
+        orderBy: { nama: "asc" }
+    });
+}
