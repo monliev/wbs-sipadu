@@ -39,3 +39,31 @@ export async function requireAdmin() {
 export async function requirePimpinan() {
     return await requireRole(["pimpinan"] as any);
 }
+
+// Generate secure tracking token using SHA-256 and secret key
+export function generateTrackingToken(kode: string, noHp: string): string {
+    const crypto = require("crypto");
+    const secret = process.env.NEXTAUTH_SECRET || "default-sipadu-secret-key-321";
+    // Normalisasi nomor HP agar karakter spasi / tanda tambah tidak membedakan hasil hash
+    const cleanNoHp = noHp.replace(/\D/g, "");
+    
+    return crypto
+        .createHmac("sha256", secret)
+        .update(`${kode}:${cleanNoHp}`)
+        .digest("hex");
+}
+
+// Verify if the tracking token is valid
+export function verifyTrackingToken(kode: string, noHp: string, token: string): boolean {
+    if (!token) return false;
+    const expectedToken = generateTrackingToken(kode, noHp);
+    
+    // Gunakan timingSafeEqual untuk menghindari timing attack
+    const crypto = require("crypto");
+    try {
+        return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expectedToken));
+    } catch {
+        return false;
+    }
+}
+

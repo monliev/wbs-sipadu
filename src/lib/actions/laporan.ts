@@ -74,7 +74,10 @@ export async function createLaporan(data: LaporanFormData, lampiran: Array<{ url
     // Non-blocking notification
     notifyNewReport(laporan).catch(err => console.error("Notification failed:", err));
 
-    return { success: true, kode: laporan.kode };
+    const { generateTrackingToken } = require("@/lib/auth-utils");
+    const token = generateTrackingToken(laporan.kode, laporan.no_hp_pelapor);
+
+    return { success: true, kode: laporan.kode, token };
 }
 
 export async function getOPDs() {

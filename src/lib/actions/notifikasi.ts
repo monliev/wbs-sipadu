@@ -59,11 +59,17 @@ export async function getNotificationLog() {
     });
 }
 
+import { generateTrackingToken } from "@/lib/auth-utils";
+
 /**
  * Fungsi pembantu untuk mengirim notifikasi laporan baru
  */
 export async function notifyNewReport(laporan: any) {
-    const msg = `Halo ${laporan.nama_pelapor},\n\nLaporan Anda dengan kode *${laporan.kode}* telah kami terima.\n\nJudul: ${laporan.judul}\nStatus: Menunggu Verifikasi\n\nAnda dapat mengecek progres secara berkala melalui portal SIPADU. Terima kasih.`;
+    const baseUrl = process.env.NEXTAUTH_URL || "https://wbs.inspektorat.trenggalekkab.go.id";
+    const token = generateTrackingToken(laporan.kode, laporan.no_hp_pelapor);
+    const trackingLink = `${baseUrl}/laporan/cek?kode=${laporan.kode}&token=${token}`;
+
+    const msg = `Halo ${laporan.nama_pelapor},\n\nLaporan Anda dengan kode *${laporan.kode}* telah kami terima.\n\nJudul: ${laporan.judul}\nStatus: Menunggu Verifikasi\n\nAnda dapat mengecek progres secara berkala melalui tautan pelacakan langsung berikut:\n${trackingLink}\n\nTerima kasih.`;
 
     // Save to DB log
     const log = await prisma.notifikasi.create({
@@ -91,7 +97,11 @@ export async function notifyNewReport(laporan: any) {
  * Fungsi pembantu untuk notifikasi perubahan status
  */
 export async function notifyStatusChange(laporan: any, oldStatus: string, newStatus: string, notes: string) {
-    const msg = `UPDATE SIPADU: Laporan *${laporan.kode}* Anda telah berubah status dari ${oldStatus} menjadi *${newStatus.toUpperCase()}*.\n\nCatatan Petugas:\n"${notes}"\n\nTerima kasih.`;
+    const baseUrl = process.env.NEXTAUTH_URL || "https://wbs.inspektorat.trenggalekkab.go.id";
+    const token = generateTrackingToken(laporan.kode, laporan.no_hp_pelapor);
+    const trackingLink = `${baseUrl}/laporan/cek?kode=${laporan.kode}&token=${token}`;
+
+    const msg = `UPDATE SIPADU: Laporan *${laporan.kode}* Anda telah berubah status dari ${oldStatus} menjadi *${newStatus.toUpperCase()}*.\n\nCatatan Petugas:\n"${notes}"\n\nUntuk melihat rincian riwayat lengkap, silakan kunjungi:\n${trackingLink}\n\nTerima kasih.`;
 
     const log = await prisma.notifikasi.create({
         data: {
@@ -112,3 +122,4 @@ export async function notifyStatusChange(laporan: any, oldStatus: string, newSta
 
     return waResult;
 }
+

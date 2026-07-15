@@ -16,6 +16,9 @@ import { createLaporan, getOPDs } from "@/lib/actions/laporan";
 import { LaporanFormData } from "@/types/laporan";
 import { toast } from "sonner";
 import FileUpload from "@/components/FileUpload";
+import jsPDF from "jspdf";
+import "jspdf-autotable";
+
 
 export default function LaporanWizard() {
     const router = useRouter();
@@ -28,6 +31,7 @@ export default function LaporanWizard() {
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [resultKode, setResultKode] = useState<string | null>(null);
+    const [resultToken, setResultToken] = useState<string | null>(null);
     const [lampiran, setLampiran] = useState<any[]>([]);
 
     useEffect(() => {
@@ -59,6 +63,7 @@ export default function LaporanWizard() {
             const res = await createLaporan(formData as LaporanFormData, lampiran);
             if (res.success) {
                 setResultKode(res.kode);
+                setResultToken(res.token || null);
                 setStep(5); // Success step
             }
         } catch (error) {
@@ -69,7 +74,113 @@ export default function LaporanWizard() {
         }
     };
 
+    const handleCopyLink = () => {
+        if (typeof window !== "undefined" && resultKode && resultToken) {
+            const trackingUrl = `${window.location.origin}/laporan/cek?kode=${resultKode}&token=${resultToken}`;
+            navigator.clipboard.writeText(trackingUrl);
+            toast.success("Link pelacakan berhasil disalin!");
+        }
+    };
+
+    const handleDownloadPDF = () => {
+        if (!resultKode) return;
+        
+        try {
+            const doc = new jsPDF() as any;
+            
+            // Header Kop Surat
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14);
+            doc.text("INSPEKTORAT KABUPATEN TRENGGALEK", 105, 18, { align: "center" });
+            
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.text("Sistem Informasi Pengaduan & Whistleblowing Terpadu (SIPADU)", 105, 24, { align: "center" });
+            
+            // Garis pembatas kop
+            doc.setLineWidth(0.5);
+            doc.line(15, 28, 195, 28);
+            
+            // Judul Dokumen
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(12);
+            doc.text("BUKTI PENERIMAAN PENGADUAN", 105, 38, { align: "center" });
+            
+            // Tanggal Cetak
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(8);
+            doc.text(`Dicetak pada: ${new Date().toLocaleString("id-ID")}`, 15, 46);
+            
+            // Data Tabel
+            const opdNama = opds.find(o => o.id.toString() === formData.opd_id)?.nama || "-";
+            const detailLokasi = formData.opd_spesifik ? ` (${formData.opd_spesifik})` : "";
+            const identitas = formData.is_anonim ? "ANONIM (Identitas Dirahasiakan)" : formData.nama_pelapor || "-";
+            
+            const rows = [
+                ["KODE LAPORAN", resultKode],
+                ["Tanggal Lapor", new Date().toLocaleDateString("id-ID")],
+                ["Kategori Laporan", (formData.jenis || "pengaduan").toUpperCase()],
+                ["Instansi Terkait", opdNama + detailLokasi],
+                ["Judul Aduan", formData.judul || "-"],
+                ["Identitas Pelapor", identitas],
+                ["No. WhatsApp", formData.no_hp_pelapor ? `+62 ${formData.no_hp_pelapor}` : "-"],
+            ];
+            
+            doc.autoTable({
+                startY: 49,
+                body: rows,
+                theme: "striped",
+                headStyles: { fillColor: [71, 85, 105] },
+                columnStyles: {
+                    0: { cellWidth: 50, fontStyle: "bold", textColor: [51, 65, 85] },
+                    1: { cellWidth: 130 }
+                },
+                styles: { fontSize: 9, cellPadding: 3 }
+            });
+            
+            // Uraian Pengaduan
+            const nextY = (doc as any).lastAutoTable.finalY + 8;
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(10);
+            doc.text("URAIAN ADUAN:", 15, nextY);
+            
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            
+            // Word wrap teks uraian
+            const splitUraian = doc.splitTextToSize(formData.uraian || "-", 180);
+            doc.text(splitUraian, 15, nextY + 5);
+            
+            // Petunjuk Tambahan
+            const bottomY = nextY + 5 + (splitUraian.length * 4.5) + 10;
+            doc.setDrawColor(220, 252, 231); // Green border
+            doc.setFillColor(240, 253, 244); // Green background
+            doc.rect(15, bottomY, 180, 22, "F");
+            
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8);
+            doc.setTextColor(21, 128, 61); // Green text
+            doc.text("INFORMASI PENTING / PETUNJUK SELANJUTNYA:", 20, bottomY + 5);
+            
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(51, 65, 85);
+            doc.text("1. Pengaduan Anda bersifat rahasia dan akan segera diverifikasi oleh petugas Inspektorat.", 20, bottomY + 10);
+            doc.text(`2. Lacak status aduan secara berkala menggunakan Kode Laporan Anda di situs resmi SIPADU.`, 20, bottomY + 15);
+            
+            // Save file
+            doc.save(`bukti_pengaduan_${resultKode}.pdf`);
+            toast.success("Bukti laporan PDF berhasil diunduh!");
+        } catch (error) {
+            console.error("PDF generation failed:", error);
+            toast.error("Gagal membuat bukti PDF.");
+        }
+    };
+
     if (step === 5) {
+        const trackingUrl = typeof window !== "undefined" && resultKode && resultToken
+            ? `/laporan/cek?kode=${resultKode}&token=${resultToken}`
+            : "/laporan/cek";
+
         return (
             <Card className="max-w-2xl mx-auto border-green-200 bg-green-50/30">
                 <CardHeader className="text-center">
@@ -80,23 +191,38 @@ export default function LaporanWizard() {
                     <CardDescription>Laporan Anda telah kami terima dan akan segera diverifikasi oleh petugas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="bg-white p-6 rounded-lg border border-green-100 text-center space-y-2">
-                        <p className="text-sm text-slate-500 uppercase tracking-wider font-semibold">Kode Laporan Anda</p>
-                        <p className="text-4xl font-mono font-bold text-primary">{resultKode}</p>
-                        <p className="text-xs text-slate-400">Simpan kode ini untuk melacak status laporan Anda.</p>
+                    <div className="bg-white p-6 rounded-lg border border-green-100 text-center space-y-4">
+                        <div className="space-y-2">
+                            <p className="text-sm text-slate-500 uppercase tracking-wider font-semibold">Kode Laporan Anda</p>
+                            <p className="text-4xl font-mono font-bold text-primary">{resultKode}</p>
+                            <p className="text-xs text-slate-400">Simpan kode ini beserta nomor WhatsApp Anda untuk melacak status laporan.</p>
+                        </div>
+                        {resultToken && (
+                            <div className="pt-2 border-t border-dashed space-y-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <Button onClick={handleCopyLink} variant="outline" className="text-xs font-semibold flex items-center justify-center gap-2 h-10">
+                                        📋 Salin Tautan Pelacakan
+                                    </Button>
+                                    <Button onClick={handleDownloadPDF} variant="outline" className="text-xs font-semibold flex items-center justify-center gap-2 h-10 border-primary/20 text-primary hover:bg-primary/5">
+                                        📥 Unduh Bukti PDF
+                                    </Button>
+                                </div>
+                                <p className="text-[10px] text-slate-400 mt-2 italic">Tautan pelacakan dan dokumen PDF di atas berisi token verifikasi unik Anda. Harap simpan dengan baik untuk mempermudah pemantauan.</p>
+                            </div>
+                        )}
                     </div>
                     <div className="text-sm text-slate-600 border-t border-green-100 pt-4">
                         <p><strong>Apa selanjutnya?</strong></p>
                         <ol className="list-decimal ml-4 mt-2 space-y-1">
-                            <li>Pesan konfirmasi akan dikirim ke WhatsApp Anda.</li>
+                            <li>Simpan kode laporan Anda, salin link pelacakan, atau unduh bukti laporan PDF di atas.</li>
                             <li>Petugas akan melakukan verifikasi dalam waktu 2x24 jam.</li>
-                            <li>Anda dapat memantau progres melalui menu "Cek Status".</li>
+                            <li>Anda dapat memantau progres secara berkala melalui menu "Cek Status".</li>
                         </ol>
                     </div>
                 </CardContent>
                 <CardFooter className="flex justify-center gap-4">
                     <Button onClick={() => router.push("/")} variant="outline">Kembali ke Beranda</Button>
-                    <Button onClick={() => router.push("/laporan/cek")}>Cek Status Sekarang</Button>
+                    <Button onClick={() => router.push(trackingUrl)}>Cek Status Sekarang</Button>
                 </CardFooter>
             </Card>
         );

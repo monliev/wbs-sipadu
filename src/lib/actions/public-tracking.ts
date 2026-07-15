@@ -31,7 +31,27 @@ function checkRateLimit(key: string, limitMs: number) {
     rateLimitMap.set(key, now);
 }
 
-export async function getPublicReportDetail(kode: string) {
+import { verifyTrackingToken } from "@/lib/auth-utils";
+
+export async function getPublicReportDetail(kode: string, token: string) {
+    if (!token) {
+        throw new Error("Akses ditolak: Token pelacakan wajib disertakan.");
+    }
+
+    // Ambil nomor HP pelapor untuk validasi token
+    const reportInfo = await prisma.laporan.findUnique({
+        where: { kode },
+        select: { no_hp_pelapor: true }
+    });
+
+    if (!reportInfo) return null;
+
+    // Verifikasi validitas token
+    const isValid = verifyTrackingToken(kode, reportInfo.no_hp_pelapor, token);
+    if (!isValid) {
+        throw new Error("Akses ditolak: Token tidak valid untuk laporan ini.");
+    }
+
     return await prisma.laporan.findUnique({
         where: { kode },
         select: {
@@ -71,6 +91,7 @@ export async function getPublicReportDetail(kode: string) {
         }
     });
 }
+
 
 export async function sendPublicMessage(laporanId: string, text: string) {
     const validated = messageSchema.parse({ laporanId, text });

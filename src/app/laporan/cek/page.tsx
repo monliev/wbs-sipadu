@@ -1,12 +1,29 @@
 import LaporanTracking from "@/components/laporan/LaporanTracking";
 import PublicTrackingDetail from "@/components/laporan/PublicTrackingDetail";
 import { getPublicReportDetail } from "@/lib/actions/public-tracking";
-import { Shield } from "lucide-react";
+import { Shield, AlertCircle } from "lucide-react";
 import Link from "next/link";
 
-export default async function LaporanCekPage({ searchParams }: { searchParams: Promise<{ kode?: string }> }) {
-    const { kode } = await searchParams;
-    const report = kode ? await getPublicReportDetail(kode) : null;
+export default async function LaporanCekPage({ searchParams }: { searchParams: Promise<{ kode?: string; token?: string }> }) {
+    const { kode, token } = await searchParams;
+    
+    let report = null;
+    let errorMessage = "";
+
+    if (kode) {
+        if (!token) {
+            errorMessage = "Akses ditolak: Token verifikasi diperlukan. Harap masukkan nomor WhatsApp Anda pada formulir di bawah untuk mengakses status laporan secara aman.";
+        } else {
+            try {
+                report = await getPublicReportDetail(kode, token);
+                if (!report) {
+                    errorMessage = "Laporan dengan kode tersebut tidak ditemukan.";
+                }
+            } catch (error: any) {
+                errorMessage = error.message || "Akses ditolak. Token tidak valid.";
+            }
+        }
+    }
 
     return (
         <div className="min-h-screen bg-slate-50">
@@ -17,12 +34,24 @@ export default async function LaporanCekPage({ searchParams }: { searchParams: P
                 </Link>
             </header>
             <main className="container py-12 mx-auto px-4">
-                {report ? (
+                {report && !errorMessage ? (
                     <PublicTrackingDetail report={report} />
                 ) : (
-                    <LaporanTracking />
+                    <div className="space-y-6">
+                        {errorMessage && (
+                            <div className="max-w-4xl mx-auto p-4 bg-destructive/10 border border-destructive/20 rounded-xl text-destructive text-sm flex items-center gap-2">
+                                <AlertCircle className="h-5 w-5 shrink-0" />
+                                <div>
+                                    <p className="font-bold">Gagal Mengakses Pelacakan</p>
+                                    <p className="text-xs opacity-90">{errorMessage}</p>
+                                </div>
+                            </div>
+                        )}
+                        <LaporanTracking />
+                    </div>
                 )}
             </main>
         </div>
     );
 }
+

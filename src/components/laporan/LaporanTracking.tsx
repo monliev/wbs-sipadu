@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Shield, Search, Clock, CheckCircle2, AlertCircle, MessageSquare } from "lucide-react";
-import { getLaporanByKode } from "@/lib/actions/tracking";
+import { verifyTrackingAccess } from "@/lib/actions/tracking";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { toast } from "sonner";
@@ -15,21 +15,25 @@ import { toast } from "sonner";
 export default function LaporanTracking() {
     const router = useRouter();
     const [kode, setKode] = useState("");
+    const [noHp, setNoHp] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!kode) return;
+        if (!kode || !noHp) {
+            setError("Kode laporan dan Nomor WhatsApp wajib diisi.");
+            return;
+        }
 
         setLoading(true);
         setError("");
         try {
-            const res = await getLaporanByKode(kode.toUpperCase());
-            if (res) {
-                router.push(`/laporan/cek?kode=${kode.toUpperCase()}`);
+            const res = await verifyTrackingAccess(kode.toUpperCase().trim(), noHp.trim());
+            if (res.success && res.token) {
+                router.push(`/laporan/cek?kode=${kode.toUpperCase().trim()}&token=${res.token}`);
             } else {
-                setError("Laporan dengan kode tersebut tidak ditemukan.");
+                setError(res.error || "Akses pelacakan ditolak.");
             }
         } catch (err) {
             setError("Terjadi kesalahan saat mencari laporan.");
@@ -43,23 +47,38 @@ export default function LaporanTracking() {
             <Card className="mb-8 border-t-4 border-t-primary shadow-lg">
                 <CardHeader>
                     <CardTitle>Lacak Status Laporan</CardTitle>
-                    <CardDescription>Masukkan kode laporan Anda (Format: TRG-YYYY-XXXX) untuk melihat progres penanganan.</CardDescription>
+                    <CardDescription>Masukkan kode laporan Anda dan nomor WhatsApp yang terdaftar untuk melihat progres penanganan secara aman.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <form onSubmit={handleSearch} className="flex flex-col md:flex-row gap-4">
-                        <div className="flex-1 space-y-2">
-                            <Label htmlFor="kode">Kode Laporan</Label>
-                            <Input
-                                id="kode"
-                                placeholder="TRG-2024-0001"
-                                value={kode}
-                                onChange={(e) => setKode(e.target.value)}
-                                className="font-mono uppercase h-12 text-lg"
-                            />
+                    <form onSubmit={handleSearch} className="space-y-4">
+                        <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="kode">Kode Laporan</Label>
+                                <Input
+                                    id="kode"
+                                    placeholder="TRG-2024-0001"
+                                    value={kode}
+                                    onChange={(e) => setKode(e.target.value)}
+                                    className="font-mono uppercase h-12 text-lg"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="noHp">Nomor WhatsApp Pelapor</Label>
+                                <div className="flex">
+                                    <div className="flex items-center justify-center bg-slate-100 px-3 border rounded-l-md text-sm font-medium border-r-0 border-slate-200">+62</div>
+                                    <Input
+                                        id="noHp"
+                                        placeholder="8123456789"
+                                        value={noHp}
+                                        onChange={(e) => setNoHp(e.target.value)}
+                                        className="h-12 text-lg rounded-l-none"
+                                    />
+                                </div>
+                            </div>
                         </div>
-                        <div className="flex items-end">
+                        <div className="flex justify-end mt-4">
                             <Button type="submit" className="h-12 px-8 w-full md:w-auto" disabled={loading}>
-                                {loading ? "Mencari..." : "Cari Laporan"} <Search className="ml-2 h-4 w-4" />
+                                {loading ? "Memverifikasi..." : "Cari Laporan"} <Search className="ml-2 h-4 w-4" />
                             </Button>
                         </div>
                     </form>
@@ -70,6 +89,7 @@ export default function LaporanTracking() {
                     )}
                 </CardContent>
             </Card>
+
 
             <div className="grid md:grid-cols-2 gap-8 mt-12">
                 <div className="space-y-4">
