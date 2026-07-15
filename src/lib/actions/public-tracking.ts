@@ -66,6 +66,7 @@ export async function getPublicReportDetail(kode: string, token: string) {
             ulasan: true,
             is_anonim: true,
             nama_pelapor: true,
+            sla_deadline: true,
             opd: {
                 select: { nama: true, singkatan: true }
             },

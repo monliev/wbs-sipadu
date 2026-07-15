@@ -16,11 +16,9 @@ import { createLaporan, getOPDs } from "@/lib/actions/laporan";
 import { LaporanFormData } from "@/types/laporan";
 import { toast } from "sonner";
 import FileUpload from "@/components/FileUpload";
-import jsPDF from "jspdf";
-import "jspdf-autotable";
-
 
 export default function LaporanWizard() {
+
     const router = useRouter();
     const [step, setStep] = useState(1);
     const [opds, setOpds] = useState<any[]>([]);
@@ -82,10 +80,14 @@ export default function LaporanWizard() {
         }
     };
 
-    const handleDownloadPDF = () => {
+    const handleDownloadPDF = async () => {
         if (!resultKode) return;
         
         try {
+            // Dynamic import jspdf & jspdf-autotable secara malas (lazy load) agar murni dijalankan di browser (client-side)
+            const { default: jsPDF } = await import("jspdf");
+            const { default: autoTable } = await import("jspdf-autotable");
+            
             const doc = new jsPDF() as any;
             
             // Header Kop Surat
@@ -126,7 +128,7 @@ export default function LaporanWizard() {
                 ["No. WhatsApp", formData.no_hp_pelapor ? `+62 ${formData.no_hp_pelapor}` : "-"],
             ];
             
-            doc.autoTable({
+            autoTable(doc, {
                 startY: 49,
                 body: rows,
                 theme: "striped",

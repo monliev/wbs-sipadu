@@ -25,6 +25,19 @@ export default async function LaporanCekPage({ searchParams }: { searchParams: P
         }
     }
 
+    // Serialisasi tanggal (Date) menjadi string ISO agar aman dikirim ke Client Component (anti client-side exception)
+    const serializedReport = report ? {
+        ...report,
+        created_at: report.created_at.toISOString(),
+        sla_deadline: report.sla_deadline.toISOString(),
+        last_nudge_at: report.last_nudge_at ? report.last_nudge_at.toISOString() : null,
+        pesan: report.pesan.map((msg: any) => ({
+            ...msg,
+            created_at: msg.created_at.toISOString()
+        })),
+        lampiran: report.lampiran
+    } : null;
+
     return (
         <div className="min-h-screen bg-slate-50">
             <header className="px-4 lg:px-6 h-16 flex items-center border-b bg-white sticky top-0 z-50">
@@ -34,8 +47,8 @@ export default async function LaporanCekPage({ searchParams }: { searchParams: P
                 </Link>
             </header>
             <main className="container py-12 mx-auto px-4">
-                {report && !errorMessage ? (
-                    <PublicTrackingDetail report={report} />
+                {serializedReport && !errorMessage ? (
+                    <PublicTrackingDetail report={serializedReport} />
                 ) : (
                     <div className="space-y-6">
                         {errorMessage && (
