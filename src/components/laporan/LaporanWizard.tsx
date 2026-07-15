@@ -31,6 +31,7 @@ export default function LaporanWizard() {
     const [resultKode, setResultKode] = useState<string | null>(null);
     const [resultToken, setResultToken] = useState<string | null>(null);
     const [lampiran, setLampiran] = useState<any[]>([]);
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
 
     useEffect(() => {
         getOPDs().then(setOpds);
@@ -153,29 +154,15 @@ export default function LaporanWizard() {
             const splitUraian = doc.splitTextToSize(formData.uraian || "-", 180);
             doc.text(splitUraian, 15, nextY + 5);
             
-            // Petunjuk Tambahan
-            const bottomY = nextY + 5 + (splitUraian.length * 4.5) + 10;
-            doc.setDrawColor(220, 252, 231); // Green border
-            doc.setFillColor(240, 253, 244); // Green background
-            doc.rect(15, bottomY, 180, 22, "F");
+            // 1. Tentukan Y awal setelah uraian kronologi
+            let currentY = nextY + 5 + (splitUraian.length * 4.5) + 10;
             
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(8);
-            doc.setTextColor(21, 128, 61); // Green text
-            doc.text("INFORMASI PENTING / PETUNJUK SELANJUTNYA:", 20, bottomY + 5);
-            
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(51, 65, 85);
-            doc.text("1. Pengaduan Anda bersifat rahasia dan akan segera diverifikasi oleh petugas Inspektorat.", 20, bottomY + 10);
-            doc.text(`2. Lacak status aduan secara berkala menggunakan Kode Laporan Anda di situs resmi SIPADU.`, 20, bottomY + 15);
-            
-            // Daftar Lampiran Bukti
-            let lastY = bottomY + 30;
+            // 2. Render Daftar Lampiran Bukti jika ada
             if (lampiran && lampiran.length > 0) {
                 doc.setFont("helvetica", "bold");
                 doc.setFontSize(9);
                 doc.setTextColor(51, 65, 85);
-                doc.text("LAMPIRAN BUKTI PENDUKUNG:", 15, lastY);
+                doc.text("LAMPIRAN BUKTI PENDUKUNG:", 15, currentY);
                 
                 const listLampiran = lampiran.map((file: any, idx: number) => {
                     const statusType = file.type?.startsWith("image") ? "GAMBAR" : "DOKUMEN PDF";
@@ -183,7 +170,7 @@ export default function LaporanWizard() {
                 });
                 
                 autoTable(doc, {
-                    startY: lastY + 3,
+                    startY: currentY + 3,
                     head: [["No", "Nama Berkas Bukti", "Tipe Berkas"]],
                     body: listLampiran,
                     theme: "striped",
@@ -195,7 +182,27 @@ export default function LaporanWizard() {
                     },
                     styles: { fontSize: 8, cellPadding: 2 }
                 });
+
+                // Perbarui currentY ke bawah tabel lampiran
+                currentY = (doc as any).lastAutoTable.finalY + 12;
+            } else {
+                currentY = currentY + 5;
             }
+
+            // 3. Render Box Petunjuk Tambahan di bagian paling bawah
+            doc.setDrawColor(220, 252, 231); // Green border
+            doc.setFillColor(240, 253, 244); // Green background
+            doc.rect(15, currentY, 180, 22, "F");
+            
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(8);
+            doc.setTextColor(21, 128, 61); // Green text
+            doc.text("INFORMASI PENTING / PETUNJUK SELANJUTNYA:", 20, currentY + 5);
+            
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(51, 65, 85);
+            doc.text("1. Pengaduan Anda bersifat rahasia dan akan segera diverifikasi oleh petugas Inspektorat.", 20, currentY + 10);
+            doc.text(`2. Lacak status aduan secara berkala menggunakan Kode Laporan Anda di situs resmi SIPADU.`, 20, currentY + 15);
 
             // Save file
             doc.save(`bukti_pengaduan_${resultKode}.pdf`);
@@ -475,7 +482,11 @@ export default function LaporanWizard() {
                                                 return (
                                                     <div key={idx} className="border rounded-xl p-2 bg-white flex flex-col items-center justify-center gap-2 text-center group shadow-sm hover:shadow transition-all relative overflow-hidden">
                                                         {isImage ? (
-                                                            <div className="w-full h-20 bg-slate-50 rounded-lg overflow-hidden relative flex items-center justify-center border">
+                                                            <div 
+                                                                className="w-full h-20 bg-slate-50 rounded-lg overflow-hidden relative flex items-center justify-center border cursor-zoom-in"
+                                                                onClick={() => setPreviewImage(file.url)}
+                                                                title="Klik untuk memperbesar gambar"
+                                                            >
                                                                 <img 
                                                                     src={file.url} 
                                                                     alt={file.name} 
@@ -530,6 +541,27 @@ export default function LaporanWizard() {
                     )}
                 </CardFooter>
             </Card>
+
+            {previewImage && (
+                <div 
+                    className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 cursor-zoom-out animate-fade-in"
+                    onClick={() => setPreviewImage(null)}
+                >
+                    <div className="relative max-w-4xl max-h-[90vh] w-full flex items-center justify-center">
+                        <img 
+                            src={previewImage} 
+                            alt="Pratinjau Bukti Lampiran" 
+                            className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl border border-slate-700 bg-slate-900" 
+                        />
+                        <button 
+                            className="absolute -top-12 right-0 text-white font-bold text-xs bg-black/40 hover:bg-black/60 px-4 py-2 rounded-lg border border-white/20 transition-all flex items-center gap-1.5"
+                            onClick={() => setPreviewImage(null)}
+                        >
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
