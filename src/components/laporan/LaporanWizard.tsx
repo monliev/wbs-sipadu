@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     Shield, CheckCircle2, ChevronRight, ChevronLeft, AlertCircle,
-    FileCheck, FileText,
+    FileCheck, FileText, Image as ImageIcon,
 } from "lucide-react";
 import { createLaporan, getOPDs } from "@/lib/actions/laporan";
 import { LaporanFormData } from "@/types/laporan";
@@ -169,6 +169,34 @@ export default function LaporanWizard() {
             doc.text("1. Pengaduan Anda bersifat rahasia dan akan segera diverifikasi oleh petugas Inspektorat.", 20, bottomY + 10);
             doc.text(`2. Lacak status aduan secara berkala menggunakan Kode Laporan Anda di situs resmi SIPADU.`, 20, bottomY + 15);
             
+            // Daftar Lampiran Bukti
+            let lastY = bottomY + 30;
+            if (lampiran && lampiran.length > 0) {
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(9);
+                doc.setTextColor(51, 65, 85);
+                doc.text("LAMPIRAN BUKTI PENDUKUNG:", 15, lastY);
+                
+                const listLampiran = lampiran.map((file: any, idx: number) => {
+                    const statusType = file.type?.startsWith("image") ? "GAMBAR" : "DOKUMEN PDF";
+                    return [`${idx + 1}.`, file.name, statusType];
+                });
+                
+                autoTable(doc, {
+                    startY: lastY + 3,
+                    head: [["No", "Nama Berkas Bukti", "Tipe Berkas"]],
+                    body: listLampiran,
+                    theme: "striped",
+                    headStyles: { fillColor: [148, 163, 184] },
+                    columnStyles: {
+                        0: { cellWidth: 10 },
+                        1: { cellWidth: 130 },
+                        2: { cellWidth: 40 }
+                    },
+                    styles: { fontSize: 8, cellPadding: 2 }
+                });
+            }
+
             // Save file
             doc.save(`bukti_pengaduan_${resultKode}.pdf`);
             toast.success("Bukti laporan PDF berhasil diunduh!");
@@ -436,15 +464,33 @@ export default function LaporanWizard() {
                                     </div>
                                 </div>
                                 {lampiran.length > 0 && (
-                                    <div className="space-y-2 pt-2 border-t text-sm">
-                                        <span className="text-slate-500 font-medium block">File Lampiran ({lampiran.length}):</span>
-                                        <div className="flex flex-wrap gap-2">
-                                            {lampiran.map((file, idx) => (
-                                                <div key={idx} className="flex items-center gap-1.5 px-2.5 py-1 bg-white border rounded-lg text-xs font-semibold text-slate-650">
-                                                    <FileText className="h-3.5 w-3.5 text-primary" />
-                                                    <span className="truncate max-w-[150px]">{file.name}</span>
-                                                </div>
-                                            ))}
+                                    <div className="space-y-3 pt-3 border-t text-sm">
+                                        <span className="text-slate-500 font-bold block">Berkas Bukti Lampiran ({lampiran.length}):</span>
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                            {lampiran.map((file, idx) => {
+                                                const isImage = file.type?.startsWith("image") || 
+                                                                file.name?.toLowerCase().endsWith(".jpg") || 
+                                                                file.name?.toLowerCase().endsWith(".jpeg") || 
+                                                                file.name?.toLowerCase().endsWith(".png");
+                                                return (
+                                                    <div key={idx} className="border rounded-xl p-2 bg-white flex flex-col items-center justify-center gap-2 text-center group shadow-sm hover:shadow transition-all relative overflow-hidden">
+                                                        {isImage ? (
+                                                            <div className="w-full h-20 bg-slate-50 rounded-lg overflow-hidden relative flex items-center justify-center border">
+                                                                <img 
+                                                                    src={file.url} 
+                                                                    alt={file.name} 
+                                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
+                                                                />
+                                                            </div>
+                                                        ) : (
+                                                            <div className="w-full h-20 bg-red-50/50 rounded-lg flex items-center justify-center text-red-500 border border-red-100">
+                                                                <FileText className="h-8 w-8" />
+                                                            </div>
+                                                        )}
+                                                        <span className="text-[10px] font-bold text-slate-600 truncate w-full px-1">{file.name}</span>
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 )}
