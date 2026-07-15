@@ -8,7 +8,7 @@ import { hash } from "bcryptjs";
 
 export async function getAllUsers() {
     await requireAdmin();
-    return await prisma.user.findMany({
+    const users = await prisma.user.findMany({
         orderBy: { created_at: "desc" },
         include: {
             _count: {
@@ -16,26 +16,32 @@ export async function getAllUsers() {
             }
         }
     });
+
+    return users.map(user => ({
+        ...user,
+        created_at: user.created_at.toISOString(),
+        updated_at: user.updated_at.toISOString()
+    }));
 }
 
 export async function updateUserRole(id: string, role: Role) {
     await requireAdmin();
-    const updated = await prisma.user.update({
+    await prisma.user.update({
         where: { id },
         data: { role }
     });
     revalidatePath("/admin/users");
-    return updated;
+    return { success: true };
 }
 
 export async function toggleUserStatus(id: string, isAktif: boolean) {
     await requireAdmin();
-    const updated = await prisma.user.update({
+    await prisma.user.update({
         where: { id },
         data: { is_aktif: isAktif }
     });
     revalidatePath("/admin/users");
-    return updated;
+    return { success: true };
 }
 
 export async function deleteUser(id: string) {
@@ -73,12 +79,12 @@ export async function deleteUser(id: string) {
         throw new Error("Tidak dapat menghapus user yang memiliki data transaksi (laporan/pesan). Silakan non-aktifkan akun ini saja.");
     }
 
-    const deleted = await prisma.user.delete({
+    await prisma.user.delete({
         where: { id }
     });
 
     revalidatePath("/admin/users");
-    return deleted;
+    return { success: true };
 }
 
 export async function createUser(data: any) {
@@ -98,7 +104,7 @@ export async function createUser(data: any) {
 
     const hashedPassword = await hash(data.password, 10);
 
-    const user = await prisma.user.create({
+    await prisma.user.create({
         data: {
             nama: data.nama,
             email: data.email,
@@ -111,7 +117,7 @@ export async function createUser(data: any) {
     });
 
     revalidatePath("/admin/users");
-    return user;
+    return { success: true };
 }
 
 export async function resetUserPassword(id: string, newPassword: string) {
@@ -119,13 +125,13 @@ export async function resetUserPassword(id: string, newPassword: string) {
     
     const hashedPassword = await hash(newPassword, 10);
     
-    const updated = await prisma.user.update({
+    await prisma.user.update({
         where: { id },
         data: { password: hashedPassword }
     });
 
     revalidatePath("/admin/users");
-    return updated;
+    return { success: true };
 }
 
 export async function changeOwnPassword(oldPassword: string, newPassword: string) {
