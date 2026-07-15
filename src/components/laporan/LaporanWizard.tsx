@@ -31,7 +31,7 @@ export default function LaporanWizard() {
     const [resultKode, setResultKode] = useState<string | null>(null);
     const [resultToken, setResultToken] = useState<string | null>(null);
     const [lampiran, setLampiran] = useState<any[]>([]);
-    const [previewFile, setPreviewFile] = useState<{ url: string; name: string; type: string } | null>(null);
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
 
     useEffect(() => {
         getOPDs().then(setOpds);
@@ -484,7 +484,7 @@ export default function LaporanWizard() {
                                                         {isImage ? (
                                                             <div 
                                                                 className="w-full h-20 bg-slate-50 rounded-lg overflow-hidden relative flex items-center justify-center border cursor-zoom-in"
-                                                                onClick={() => setPreviewFile({ url: file.url, name: file.name, type: file.type || "image" })}
+                                                                onClick={() => setPreviewImage(file.url)}
                                                                 title="Klik untuk memperbesar gambar"
                                                             >
                                                                 <img 
@@ -495,9 +495,9 @@ export default function LaporanWizard() {
                                                             </div>
                                                         ) : (
                                                             <div 
-                                                                className="w-full h-20 bg-red-50/50 hover:bg-red-50 rounded-lg flex items-center justify-center text-red-500 border border-red-100 cursor-zoom-in transition-colors"
-                                                                onClick={() => setPreviewFile({ url: file.url, name: file.name, type: file.type || "application/pdf" })}
-                                                                title="Klik untuk membaca dokumen PDF"
+                                                                className="w-full h-20 bg-red-50/50 hover:bg-red-50 rounded-lg flex items-center justify-center text-red-500 border border-red-100 cursor-pointer transition-colors"
+                                                                onClick={() => window.open(file.url, '_blank')}
+                                                                title="Klik untuk membuka dokumen PDF di tab baru"
                                                             >
                                                                 <FileText className="h-8 w-8 group-hover:scale-105 transition-transform" />
                                                             </div>
@@ -546,42 +546,23 @@ export default function LaporanWizard() {
                 </CardFooter>
             </Card>
 
-            {previewFile && (
+            {previewImage && (
                 <div 
-                    className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[9999] flex items-center justify-center p-4"
-                    onClick={() => setPreviewFile(null)}
+                    className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 cursor-zoom-out animate-fade-in"
+                    onClick={() => setPreviewImage(null)}
                 >
-                    <div 
-                        className="relative max-w-4xl w-full bg-slate-900 rounded-xl shadow-2xl border border-slate-700 overflow-hidden flex flex-col animate-scale-in"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Header Modal */}
-                        <div className="px-4 py-3 bg-slate-800 border-b border-slate-700 flex justify-between items-center text-white">
-                            <span className="text-xs font-bold truncate max-w-[80%]">{previewFile.name}</span>
-                            <button 
-                                className="text-slate-350 hover:text-white font-bold text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-lg transition-all"
-                                onClick={() => setPreviewFile(null)}
-                            >
-                                Tutup
-                            </button>
-                        </div>
-                        
-                        {/* Body Modal */}
-                        <div className="p-2 bg-slate-950 flex items-center justify-center min-h-[50vh] max-h-[75vh] overflow-auto">
-                            {previewFile.url.toLowerCase().endsWith(".pdf") || previewFile.type?.includes("pdf") ? (
-                                <iframe 
-                                    src={`${previewFile.url}#toolbar=0`} 
-                                    className="w-full h-[70vh] border-0 rounded-lg bg-white shadow" 
-                                    title={previewFile.name}
-                                />
-                            ) : (
-                                <img 
-                                    src={previewFile.url} 
-                                    alt={previewFile.name} 
-                                    className="max-w-full max-h-[70vh] object-contain rounded-lg shadow bg-slate-950" 
-                                />
-                            )}
-                        </div>
+                    <div className="relative max-w-4xl max-h-[90vh] w-full flex items-center justify-center">
+                        <img 
+                            src={previewImage} 
+                            alt="Pratinjau Bukti Gambar" 
+                            className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl border border-slate-700 bg-slate-900" 
+                        />
+                        <button 
+                            className="absolute -top-12 right-0 text-white font-bold text-xs bg-black/40 hover:bg-black/60 px-4 py-2 rounded-lg border border-white/20 transition-all flex items-center gap-1.5"
+                            onClick={() => setPreviewImage(null)}
+                        >
+                            Tutup
+                        </button>
                     </div>
                 </div>
             )}
