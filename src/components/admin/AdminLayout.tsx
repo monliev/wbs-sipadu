@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield, Bell, User, LogOut, BarChart3, FileText, PieChart, Users } from "lucide-react";
+import { Shield, Bell, User, LogOut, BarChart3, FileText, PieChart, Users, Settings } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 
 export default function AdminLayout({
@@ -22,8 +22,9 @@ export default function AdminLayout({
         { label: "Dashboard", href: "/admin", icon: BarChart3, roles: ["petugas", "asn", "pimpinan"] },
         { label: "Dashboard Pimpinan", href: "/admin/pimpinan", icon: PieChart, roles: ["pimpinan"] },
         { label: "Kelola Laporan", href: "/admin/laporan", icon: FileText, roles: ["petugas", "asn", "pimpinan"] },
-        { label: "Manajemen User", href: "/admin/users", icon: Users, roles: ["pimpinan"] },
+        { label: "Manajemen User", href: "/admin/users", icon: Users, roles: ["pimpinan", "petugas"] },
         { label: "Profil Saya", href: "/admin/profil", icon: User, roles: ["petugas", "asn", "pimpinan"] },
+        { label: "Pengaturan Sistem", href: "/admin/pengaturan", icon: Settings, roles: ["pimpinan"] },
     ].filter(item => item.roles.includes(role || ""));
 
     return (

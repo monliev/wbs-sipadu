@@ -168,3 +168,60 @@ export async function assignReportPetugas(laporanId: string, petugasId: string |
     revalidatePath(`/admin/laporan/${laporanId}`);
     return updated;
 }
+
+export async function getPengaturan() {
+    const session = await requireAdmin(); // Petugas & Pimpinan boleh membaca
+    
+    let pengaturan = await prisma.pengaturan.findUnique({
+        where: { id: "system" }
+    });
+
+    if (!pengaturan) {
+        pengaturan = await prisma.pengaturan.create({
+            data: {
+                id: "system",
+                recaptcha_site_key: "",
+                recaptcha_secret_key: "",
+                is_recaptcha_active: false
+            }
+        });
+    }
+
+    return pengaturan;
+}
+
+export async function updatePengaturan(data: { recaptcha_site_key: string; recaptcha_secret_key: string; is_recaptcha_active: boolean }) {
+    const { requirePimpinan } = require("@/lib/auth-utils");
+    await requirePimpinan(); // Hanya pimpinan yang boleh menyimpan/mengedit settings
+
+    const updated = await prisma.pengaturan.upsert({
+        where: { id: "system" },
+        update: {
+            recaptcha_site_key: data.recaptcha_site_key,
+            recaptcha_secret_key: data.recaptcha_secret_key,
+            is_recaptcha_active: data.is_recaptcha_active
+        },
+        create: {
+            id: "system",
+            recaptcha_site_key: data.recaptcha_site_key,
+            recaptcha_secret_key: data.recaptcha_secret_key,
+            is_recaptcha_active: data.is_recaptcha_active
+        }
+    });
+
+    revalidatePath("/admin/pengaturan");
+    return updated;
+}
+
+export async function getPublicSettings() {
+    // Publik boleh membaca Site Key & status aktif reCAPTCHA (tapi Secret Key tidak boleh dikembalikan!)
+    const pengaturan = await prisma.pengaturan.findUnique({
+        where: { id: "system" },
+        select: {
+            is_recaptcha_active: true,
+            recaptcha_site_key: true
+        }
+    });
+
+    return pengaturan || { is_recaptcha_active: false, recaptcha_site_key: null };
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -18,21 +18,61 @@ export default function LoginPage() {
         email: "",
         password: "",
     });
+    const [recaptchaConfig, setRecaptchaConfig] = useState<{ is_recaptcha_active: boolean; recaptcha_site_key: string | null }>({
+        is_recaptcha_active: false,
+        recaptcha_site_key: null
+    });
+
+    useEffect(() => {
+        const fetchSettings = async () => {
+            try {
+                const { getPublicSettings } = await import("@/lib/actions/admin-detail");
+                const settings = await getPublicSettings();
+                setRecaptchaConfig(settings);
+
+                if (settings.is_recaptcha_active && settings.recaptcha_site_key) {
+                    const script = document.createElement("script");
+                    script.src = "https://www.google.com/recaptcha/api.js";
+                    script.async = true;
+                    script.defer = true;
+                    document.body.appendChild(script);
+                }
+            } catch (error) {
+                console.error("Gagal memuat konfigurasi login:", error);
+            }
+        };
+        fetchSettings();
+    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
         setError("");
 
+        let recaptchaToken = "";
+        if (recaptchaConfig.is_recaptcha_active) {
+            recaptchaToken = (window as any).grecaptcha?.getResponse() || "";
+            if (!recaptchaToken) {
+                setError("Silakan lakukan verifikasi reCAPTCHA (Centang kotak).");
+                setLoading(false);
+                return;
+            }
+        }
+
         try {
             const res = await signIn("credentials", {
                 email: formData.email.trim(),
                 password: formData.password.trim(),
+                recaptchaToken: recaptchaToken,
                 redirect: false,
             });
 
             if (res?.error) {
-                setError("Email atau password salah.");
+                if (res.error.includes("reCAPTCHA") || res.error.includes("bot terdeteksi") || res.error.includes("Verifikasi")) {
+                    setError(res.error);
+                } else {
+                    setError("Email atau password salah.");
+                }
             } else {
                 router.push("/admin");
                 router.refresh();
@@ -99,6 +139,14 @@ export default function LoginPage() {
                                             required
                                         />
                                     </div>
+                                    {recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key && (
+                                        <div className="flex justify-center p-3 bg-slate-50 border-b">
+                                            <div 
+                                                className="g-recaptcha" 
+                                                data-sitekey={recaptchaConfig.recaptcha_site_key}
+                                            ></div>
+                                        </div>
+                                    )}
                                     <Button
                                         type="submit"
                                         className="w-full bg-primary hover:bg-slate-800 rounded-none h-11 font-bold transition-colors shadow-none uppercase tracking-tighter"

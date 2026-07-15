@@ -15,9 +15,38 @@ export const authOptions = {
             name: "Credentials",
             credentials: {
                 email: { label: "Email", type: "text" },
-                password: { label: "Password", type: "password" }
+                password: { label: "Password", type: "password" },
+                recaptchaToken: { label: "reCAPTCHA", type: "text" }
             },
-            async authorize(credentials) {
+            async authorize(credentials: any) {
+                // 1. Verifikasi Google reCAPTCHA di server-side jika diaktifkan
+                const config = await prisma.pengaturan.findUnique({
+                    where: { id: "system" }
+                });
+
+                if (config && config.is_recaptcha_active && config.recaptcha_secret_key) {
+                    const token = credentials?.recaptchaToken;
+                    if (!token) {
+                        throw new Error("Verifikasi reCAPTCHA wajib dicentang.");
+                    }
+
+                    try {
+                        const verifyUrl = `https://www.google.com/recaptcha/api/siteverify`;
+                        const verifyRes = await fetch(verifyUrl, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                            body: `secret=${config.recaptcha_secret_key}&response=${token}`
+                        });
+                        const verifyJSON = await verifyRes.json();
+
+                        if (!verifyJSON.success) {
+                            throw new Error("Otorisasi bot terdeteksi: reCAPTCHA tidak valid.");
+                        }
+                    } catch (error: any) {
+                        throw new Error(error.message || "Gagal memproses verifikasi reCAPTCHA.");
+                    }
+                }
+
                 const validated = loginSchema.safeParse(credentials);
                 if (!validated.success) return null;
 

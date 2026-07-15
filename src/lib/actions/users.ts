@@ -1,13 +1,13 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requirePimpinan } from "@/lib/auth-utils";
+import { requireAdmin } from "@/lib/auth-utils";
 import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { hash } from "bcryptjs";
 
 export async function getAllUsers() {
-    await requirePimpinan();
+    await requireAdmin();
     return await prisma.user.findMany({
         orderBy: { created_at: "desc" },
         include: {
@@ -19,7 +19,7 @@ export async function getAllUsers() {
 }
 
 export async function updateUserRole(id: string, role: Role) {
-    await requirePimpinan();
+    await requireAdmin();
     const updated = await prisma.user.update({
         where: { id },
         data: { role }
@@ -29,7 +29,7 @@ export async function updateUserRole(id: string, role: Role) {
 }
 
 export async function toggleUserStatus(id: string, isAktif: boolean) {
-    await requirePimpinan();
+    await requireAdmin();
     const updated = await prisma.user.update({
         where: { id },
         data: { is_aktif: isAktif }
@@ -39,7 +39,7 @@ export async function toggleUserStatus(id: string, isAktif: boolean) {
 }
 
 export async function deleteUser(id: string) {
-    const session = await requirePimpinan();
+    const session = await requireAdmin();
 
     // Prevent self-deletion
     if ((session.user as any).id === id) {
@@ -82,13 +82,19 @@ export async function deleteUser(id: string) {
 }
 
 export async function createUser(data: any) {
-    await requirePimpinan();
+    await requireAdmin();
     
     // Check if email exist
     const existing = await prisma.user.findUnique({
         where: { email: data.email }
     });
     if (existing) throw new Error("Email sudah terdaftar.");
+
+    // Validate password complexity
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+    if (!passwordRegex.test(data.password)) {
+        throw new Error("Kata sandi minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, dan 1 angka.");
+    }
 
     const hashedPassword = await hash(data.password, 10);
 
@@ -109,7 +115,7 @@ export async function createUser(data: any) {
 }
 
 export async function resetUserPassword(id: string, newPassword: string) {
-    await requirePimpinan();
+    await requireAdmin();
     
     const hashedPassword = await hash(newPassword, 10);
     
@@ -140,6 +146,12 @@ export async function changeOwnPassword(oldPassword: string, newPassword: string
     const isMatch = await bcrypt.compare(oldPassword, user.password);
     if (!isMatch) {
         throw new Error("Kata sandi lama yang Anda masukkan salah.");
+    }
+
+    // Validate password complexity
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+    if (!passwordRegex.test(newPassword)) {
+        throw new Error("Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, dan 1 angka.");
     }
 
     const hashedNewPassword = await bcrypt.hash(newPassword, 10);

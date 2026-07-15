@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile } from "fs/promises";
+import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { nanoid } from "nanoid";
+import { existsSync } from "fs";
 
 export async function POST(req: NextRequest) {
     try {
@@ -36,14 +37,21 @@ export async function POST(req: NextRequest) {
         }
 
         const filename = `${nanoid()}.${ext}`;
-        const path = join(process.cwd(), "public/uploads", filename);
+        const uploadDir = join(process.cwd(), "uploads");
+        
+        // Buat folder uploads jika belum ada
+        if (!existsSync(uploadDir)) {
+            await mkdir(uploadDir, { recursive: true });
+        }
+
+        const path = join(uploadDir, filename);
 
         await writeFile(path, buffer);
-        console.log(`File uploaded: ${path}`);
+        console.log(`File uploaded to: ${path}`);
 
         return NextResponse.json({
             success: true,
-            url: `/uploads/${filename}`,
+            url: `/api/uploads/${filename}`,
             name: file.name,
             size: file.size,
             type: file.type

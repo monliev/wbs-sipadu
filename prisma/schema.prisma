@@ -139,6 +139,15 @@ enum Provider {
   email
 }
 
+model Pengaturan {
+  id                   String  @id @default("system")
+  recaptcha_site_key   String? @db.VarChar(255)
+  recaptcha_secret_key String? @db.VarChar(255)
+  is_recaptcha_active  Boolean @default(false)
+
+  @@map("pengaturan")
+}
+
 enum LaporanJenis {
   pengaduan
   wbs

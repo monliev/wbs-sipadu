@@ -9,14 +9,17 @@ import { notifyNewReport } from "./notifikasi";
 const submissionRateLimit = new Map<string, number>();
 
 export async function createLaporan(data: LaporanFormData, lampiran: Array<{ url: string; name: string; size: number; type: string }> = []) {
-    // Basic session-less rate limit (Global/IP based would be better in production)
-    // Here we use a dummy global key for simplicity in MVP
+    // Rate limit berbasis IP Address untuk mencegah spam/DoS
+    const { headers } = require("next/headers");
+    const headerList = await headers();
+    const ip = headerList.get("x-forwarded-for")?.split(",")[0] || "unknown";
+
     const now = Date.now();
-    const last = submissionRateLimit.get("global") || 0;
-    if (now - last < 10000) { // 10s between any submissions
-        throw new Error("Server sibuk. Harap tunggu 10 detik sebelum mengirim laporan baru.");
+    const last = submissionRateLimit.get(ip) || 0;
+    if (now - last < 30000) { // Cooldown 30 detik per IP
+        throw new Error("Batas pengiriman laporan tercapai. Harap tunggu 30 detik sebelum mengirim laporan baru.");
     }
-    submissionRateLimit.set("global", now);
+    submissionRateLimit.set(ip, now);
 
     const validated = LaporanSchema.parse(data);
     const year = new Date().getFullYear();

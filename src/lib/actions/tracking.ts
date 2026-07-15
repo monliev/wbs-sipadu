@@ -20,7 +20,29 @@ export async function getLaporanByKode(kode: string) {
     });
 }
 
+const trackingRateLimit = new Map<string, { attempts: number; lastAttempt: number }>();
+
 export async function verifyTrackingAccess(kode: string, noHp: string) {
+    const { headers } = require("next/headers");
+    const headerList = await headers();
+    const ip = headerList.get("x-forwarded-for")?.split(",")[0] || "unknown";
+
+    const now = Date.now();
+    const rateData = trackingRateLimit.get(ip) || { attempts: 0, lastAttempt: 0 };
+
+    // Reset limit jika sudah lewat 1 menit
+    if (now - rateData.lastAttempt > 60000) {
+        rateData.attempts = 0;
+    }
+
+    if (rateData.attempts >= 5) {
+        return { success: false, error: "Batas pencarian tercapai. Harap tunggu 1 menit sebelum mencoba lagi." };
+    }
+
+    rateData.attempts += 1;
+    rateData.lastAttempt = now;
+    trackingRateLimit.set(ip, rateData);
+
     if (!kode || !noHp) {
         return { success: false, error: "Kode laporan dan nomor WhatsApp wajib diisi." };
     }

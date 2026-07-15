@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
     Shield, CheckCircle2, ChevronRight, ChevronLeft, AlertCircle,
-    FileCheck,
+    FileCheck, FileText,
 } from "lucide-react";
 import { createLaporan, getOPDs } from "@/lib/actions/laporan";
 import { LaporanFormData } from "@/types/laporan";
@@ -403,24 +403,51 @@ export default function LaporanWizard() {
 
                     {step === 4 && (
                         <div className="space-y-6">
-                            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-                                <div className="flex justify-between items-center text-sm">
-                                    <span className="text-slate-500">Jenis Laporan:</span>
+                            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+                                <div className="flex justify-between items-center text-sm border-b pb-2">
+                                    <span className="text-slate-500 font-medium">Jenis Laporan:</span>
                                     <span className="font-bold uppercase text-primary">{formData.jenis}</span>
                                 </div>
-                                <div className="flex justify-between items-center text-sm">
-                                    <span className="text-slate-500">Instansi:</span>
+                                <div className="flex justify-between items-center text-sm border-b pb-2">
+                                    <span className="text-slate-500 font-medium">Instansi Terkait:</span>
                                     <div className="text-right">
                                         <p className="font-bold">{opds.find(o => o.id.toString() === formData.opd_id)?.nama}</p>
                                         {formData.opd_spesifik && (
-                                            <p className="text-xs text-slate-500 font-medium italic">{formData.opd_spesifik}</p>
+                                            <p className="text-xs text-slate-500 font-semibold italic">{formData.opd_spesifik}</p>
                                         )}
                                     </div>
                                 </div>
-                                <div className="flex justify-between items-center text-sm">
-                                    <span className="text-slate-500">Identitas:</span>
-                                    <span className="font-bold">{formData.is_anonim ? `ANONIM (${formData.nama_pelapor})` : formData.nama_pelapor}</span>
+                                <div className="flex justify-between items-center text-sm border-b pb-2">
+                                    <span className="text-slate-500 font-medium">Tanggal Kejadian:</span>
+                                    <span className="font-semibold text-slate-750">{formData.tanggal_kejadian}</span>
                                 </div>
+                                <div className="flex justify-between items-center text-sm border-b pb-2">
+                                    <span className="text-slate-500 font-medium">Identitas Pelapor:</span>
+                                    <span className="font-bold text-slate-750">{formData.is_anonim ? `ANONIM (${formData.nama_pelapor})` : formData.nama_pelapor}</span>
+                                </div>
+                                <div className="space-y-1 border-b pb-2 text-sm">
+                                    <span className="text-slate-500 font-medium block">Judul Laporan:</span>
+                                    <span className="font-bold text-slate-800">{formData.judul}</span>
+                                </div>
+                                <div className="space-y-1 text-sm">
+                                    <span className="text-slate-500 font-medium block">Uraian Laporan:</span>
+                                    <div className="p-3 bg-white border rounded-lg text-slate-700 text-xs leading-relaxed max-h-[120px] overflow-y-auto whitespace-pre-wrap font-medium">
+                                        {formData.uraian}
+                                    </div>
+                                </div>
+                                {lampiran.length > 0 && (
+                                    <div className="space-y-2 pt-2 border-t text-sm">
+                                        <span className="text-slate-500 font-medium block">File Lampiran ({lampiran.length}):</span>
+                                        <div className="flex flex-wrap gap-2">
+                                            {lampiran.map((file, idx) => (
+                                                <div key={idx} className="flex items-center gap-1.5 px-2.5 py-1 bg-white border rounded-lg text-xs font-semibold text-slate-650">
+                                                    <FileText className="h-3.5 w-3.5 text-primary" />
+                                                    <span className="truncate max-w-[150px]">{file.name}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                             <div className="space-y-2 text-center p-3 border border-amber-100 bg-amber-50/50 rounded-lg">
                                 <p className="text-xs text-amber-700">
