@@ -121,3 +121,33 @@ export async function resetUserPassword(id: string, newPassword: string) {
     revalidatePath("/admin/users");
     return updated;
 }
+
+export async function changeOwnPassword(oldPassword: string, newPassword: string) {
+    const { requireAuth } = require("@/lib/auth-utils");
+    const session = await requireAuth();
+    const userId = (session.user as any).id;
+    const bcrypt = require("bcryptjs");
+
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { password: true }
+    });
+
+    if (!user || !user.password) {
+        throw new Error("Pengguna atau kata sandi tidak ditemukan.");
+    }
+
+    const isMatch = await bcrypt.compare(oldPassword, user.password);
+    if (!isMatch) {
+        throw new Error("Kata sandi lama yang Anda masukkan salah.");
+    }
+
+    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+
+    await prisma.user.update({
+        where: { id: userId },
+        data: { password: hashedNewPassword }
+    });
+
+    return { success: true };
+}

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, Send, ArrowLeft, Star, BellRing, FileText, Image as ImageIcon, ChevronRight } from "lucide-react";
+import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, Send, ArrowLeft, Star, BellRing, FileText, Image as ImageIcon, ChevronRight, Paperclip, X } from "lucide-react";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { sendPublicMessage, nudgeReport, submitReportRating } from "@/lib/actions/public-tracking";
@@ -18,6 +18,8 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
     const [message, setMessage] = useState("");
     const [isSending, setIsSending] = useState(false);
     const [isNudging, setIsNudging] = useState(false);
+    const [attachedFile, setAttachedFile] = useState<{ url: string; name: string } | null>(null);
+    const [uploading, setUploading] = useState(false);
 
     // Rating State
     const [rating, setRating] = useState(0);
@@ -25,13 +27,41 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
     const [isSubmittingRating, setIsSubmittingRating] = useState(false);
     const [hasRated, setHasRated] = useState(!!report.rating);
 
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setUploading(true);
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const res = await fetch("/api/upload", {
+                method: "POST",
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.success) {
+                setAttachedFile({ url: data.url, name: data.name });
+                toast.success("File berhasil diunggah!");
+            } else {
+                toast.error(data.error || "Gagal mengunggah file.");
+            }
+        } catch (error) {
+            toast.error("Gagal mengunggah file.");
+        } finally {
+            setUploading(false);
+        }
+    };
+
     const handleSendMessage = async () => {
-        if (!message) return;
+        if (!message && !attachedFile) return;
         setIsSending(true);
         try {
-            await sendPublicMessage(report.id, message);
+            await sendPublicMessage(report.id, message, attachedFile?.url, attachedFile?.name);
             toast.success("Pesan terkirim ke petugas");
             setMessage("");
+            setAttachedFile(null);
         } catch (error) {
             toast.error("Gagal mengirim pesan");
         } finally {
@@ -71,6 +101,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
     const steps = [
         { key: "menunggu", label: "Menunggu", icon: Clock },
         { key: "verifikasi", label: "Verifikasi", icon: Shield },
+        { key: "klarifikasi", label: "Klarifikasi", icon: MessageSquare },
         { key: "proses", label: "Proses", icon: AlertCircle },
         { key: "selesai", label: "Selesai", icon: CheckCircle2 },
     ];
@@ -267,39 +298,88 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
                         </CardHeader>
                         <CardContent className="pt-6 space-y-4">
                             <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                                {report.pesan?.length > 0 ? (
-                                    report.pesan.map((msg: any) => (
-                                        <div key={msg.id} className={`flex ${msg.user_id ? 'justify-start' : 'justify-end'} animate-in slide-in-from-bottom-2 duration-300`}>
-                                            <div className={`max-w-[85%] p-3.5 rounded-2xl text-sm shadow-sm ${msg.user_id ? 'bg-slate-100 rounded-tl-none text-slate-800' : 'bg-primary text-white rounded-tr-none'}`}>
-                                                <p className="text-[10px] font-black uppercase tracking-tighter opacity-60 mb-1">{msg.user_id ? 'Petugas Inspektorat' : 'Anda (Pelapor)'}</p>
-                                                <p className="leading-relaxed font-medium">{msg.teks}</p>
-                                                <p className="text-[9px] opacity-40 text-right mt-1 font-mono italic">{format(new Date(msg.created_at), "HH:mm")}</p>
-                                            </div>
-                                        </div>
-                                    ))
-                                ) : (
-                                    <div className="text-center py-12 text-slate-300 flex flex-col items-center gap-2">
-                                        <MessageSquare className="h-8 w-8 opacity-20" />
-                                        <p className="italic text-sm">Belum ada percakapan dengan petugas.</p>
+                                 {report.pesan?.length > 0 ? (
+                                     report.pesan.map((msg: any) => (
+                                         <div key={msg.id} className={`flex ${msg.user_id ? 'justify-start' : 'justify-end'} animate-in slide-in-from-bottom-2 duration-300`}>
+                                             <div className={`max-w-[85%] p-3.5 rounded-2xl text-sm shadow-sm ${msg.user_id ? 'bg-slate-100 rounded-tl-none text-slate-800' : 'bg-primary text-white rounded-tr-none'}`}>
+                                                 <p className="text-[10px] font-black uppercase tracking-tighter opacity-60 mb-1">{msg.user_id ? 'Petugas Inspektorat' : 'Anda (Pelapor)'}</p>
+                                                 {msg.teks && <p className="leading-relaxed font-medium">{msg.teks}</p>}
+                                                 {msg.file_url && (
+                                                     <a
+                                                         href={msg.file_url}
+                                                         target="_blank"
+                                                         rel="noopener noreferrer"
+                                                         className={`flex items-center gap-2 p-2 rounded-lg text-xs mt-2 border transition-all font-semibold ${
+                                                             msg.user_id 
+                                                                 ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700' 
+                                                                 : 'bg-white/10 border-white/20 hover:bg-white/20 text-white'
+                                                         }`}
+                                                     >
+                                                         {msg.file_name?.toLowerCase().endsWith(".pdf") ? (
+                                                             <FileText className="h-4 w-4 shrink-0" />
+                                                         ) : (
+                                                             <ImageIcon className="h-4 w-4 shrink-0" />
+                                                         )}
+                                                         <span className="truncate max-w-[120px]">{msg.file_name || "Buka Lampiran"}</span>
+                                                         <ChevronRight className="h-3 w-3 ml-auto opacity-65" />
+                                                     </a>
+                                                 )}
+                                                 <p className="text-[9px] opacity-40 text-right mt-1 font-mono italic">{format(new Date(msg.created_at), "HH:mm")}</p>
+                                             </div>
+                                         </div>
+                                     ))
+                                 ) : (
+                                     <div className="text-center py-12 text-slate-300 flex flex-col items-center gap-2">
+                                         <MessageSquare className="h-8 w-8 opacity-20" />
+                                         <p className="italic text-sm">Belum ada percakapan dengan petugas.</p>
+                                     </div>
+                                 )}
+                             </div>
+                             <div className="flex gap-2 pt-2 border-t mt-4 flex-col">
+                                {attachedFile && (
+                                    <div className="flex items-center gap-2 p-2 bg-slate-100 rounded-lg border text-xs max-w-fit animate-in fade-in">
+                                        <FileText className="h-4 w-4 text-primary animate-pulse" />
+                                        <span className="font-semibold truncate max-w-[150px]">{attachedFile.name}</span>
+                                        <button onClick={() => setAttachedFile(null)} className="text-red-500 hover:text-red-700">
+                                            <X className="h-4 w-4" />
+                                        </button>
                                     </div>
                                 )}
-                            </div>
-                            <div className="flex gap-2 pt-2 border-t mt-4">
-                                <Input
-                                    placeholder="Ketik pesan balasan..."
-                                    className="bg-slate-50 border-slate-200 focus:bg-white transition-all rounded-xl"
-                                    value={message}
-                                    onChange={(e) => setMessage(e.target.value)}
-                                    onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                                />
-                                <Button
-                                    onClick={handleSendMessage}
-                                    className="rounded-xl shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all"
-                                    disabled={isSending || !message}
-                                >
-                                    <Send className="h-4 w-4" />
-                                </Button>
-                            </div>
+                                <div className="flex gap-2 items-center">
+                                    <input
+                                        type="file"
+                                        id="chat-file"
+                                        className="hidden"
+                                        accept="image/*,application/pdf"
+                                        onChange={handleFileUpload}
+                                        disabled={uploading || isSending}
+                                    />
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        onClick={() => document.getElementById("chat-file")?.click()}
+                                        disabled={uploading || isSending}
+                                        className="rounded-xl border-slate-200"
+                                    >
+                                        <Paperclip className={`h-4 w-4 ${uploading ? 'animate-spin' : ''}`} />
+                                    </Button>
+                                    <Input
+                                        placeholder={uploading ? "Mengunggah file..." : "Ketik pesan balasan..."}
+                                        className="bg-slate-50 border-slate-200 focus:bg-white transition-all rounded-xl"
+                                        value={message}
+                                        onChange={(e) => setMessage(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                                        disabled={uploading}
+                                    />
+                                    <Button
+                                        onClick={handleSendMessage}
+                                        className="rounded-xl shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all"
+                                        disabled={isSending || uploading || (!message && !attachedFile)}
+                                    >
+                                        <Send className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                             </div>
                         </CardContent>
                     </Card>
                 </div>

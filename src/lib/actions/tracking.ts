@@ -34,8 +34,11 @@ export async function verifyTrackingAccess(kode: string, noHp: string) {
         return { success: false, error: "Laporan dengan kode tersebut tidak ditemukan." };
     }
 
+    const { decrypt } = require("@/lib/crypto");
+    const decryptedNoHp = decrypt(report.no_hp_pelapor);
+
     const cleanNoHpInput = noHp.replace(/\D/g, "");
-    const cleanNoHpDb = report.no_hp_pelapor.replace(/\D/g, "");
+    const cleanNoHpDb = decryptedNoHp.replace(/\D/g, "");
 
     // Cek kecocokan nomor HP (bisa berupa akhiran atau kecocokan penuh)
     // Untuk toleransi format (+62 atau 08), minimal cocok 9 digit terakhir
@@ -47,7 +50,7 @@ export async function verifyTrackingAccess(kode: string, noHp: string) {
         return { success: false, error: "Nomor WhatsApp tidak cocok dengan nomor pelapor laporan ini." };
     }
 
-    const token = generateTrackingToken(kode.trim().toUpperCase(), report.no_hp_pelapor);
+    const token = generateTrackingToken(kode.trim().toUpperCase(), decryptedNoHp);
 
     return { success: true, token };
 }

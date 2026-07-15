@@ -34,6 +34,9 @@ export async function getReportDetail(id: string) {
         throw new Error("Unauthorized: Anda tidak berhak melihat laporan dari OPD lain.");
     }
 
+    const { decrypt } = require("@/lib/crypto");
+    laporan.no_hp_pelapor = decrypt(laporan.no_hp_pelapor);
+
     return laporan;
 }
 
@@ -72,7 +75,7 @@ export async function updateReportStatus(id: string, newStatus: any, notes: stri
     return updated;
 }
 
-export async function sendAdminMessage(laporanId: string, text: string) {
+export async function sendAdminMessage(laporanId: string, text: string, fileUrl?: string, fileName?: string) {
     const session = await requireAdmin();
     const userId = (session.user as any).id;
 
@@ -81,10 +84,87 @@ export async function sendAdminMessage(laporanId: string, text: string) {
             laporan_id: laporanId,
             user_id: userId,
             teks: text,
+            file_url: fileUrl || null,
+            file_name: fileName || null,
             is_internal: false // Visible to reporter
         }
     });
 
     revalidatePath(`/admin/laporan/${laporanId}`);
     return message;
+}
+
+export async function getAssignableStaf() {
+    const session = await requireAdmin();
+    // Hanya ijinkan role pimpinan yang menugaskan petugas
+    const role = (session.user as any).role;
+    if (role !== "pimpinan") {
+        throw new Error("Unauthorized: Hanya Pimpinan yang dapat menugaskan petugas.");
+    }
+
+    return await prisma.user.findMany({
+        where: {
+            role: { in: ["petugas", "asn", "pimpinan"] },
+            is_aktif: true
+        },
+        select: {
+            id: true,
+            nama: true,
+            email: true,
+            role: true,
+            opd: {
+                select: { nama: true }
+            }
+        },
+        orderBy: { nama: "asc" }
+    });
+}
+
+export async function assignReportPetugas(laporanId: string, petugasId: string | null) {
+    const session = await requireAdmin();
+    const role = (session.user as any).role;
+    const changerId = (session.user as any).id;
+    
+    if (role !== "pimpinan") {
+        throw new Error("Unauthorized: Hanya Pimpinan yang dapat menugaskan petugas.");
+    }
+
+    const currentLaporan = await prisma.laporan.findUnique({
+        where: { id: laporanId },
+        select: { petugas_id: true, status: true }
+    });
+
+    if (!currentLaporan) throw new Error("Laporan tidak ditemukan.");
+
+    let catatan = "Petugas penanggung jawab dihapus";
+    let petugasNama = "";
+
+    if (petugasId) {
+        const targetUser = await prisma.user.findUnique({
+            where: { id: petugasId },
+            select: { nama: true }
+        });
+        if (targetUser) {
+            petugasNama = targetUser.nama;
+            catatan = `Penugasan penanggung jawab laporan kepada: ${petugasNama}`;
+        }
+    }
+
+    const updated = await prisma.laporan.update({
+        where: { id: laporanId },
+        data: {
+            petugas_id: petugasId,
+            riwayat: {
+                create: {
+                    status_lama: currentLaporan.status,
+                    status_baru: currentLaporan.status, // Tetap menggunakan status saat ini
+                    catatan: catatan,
+                    changed_by: changerId
+                }
+            }
+        }
+    });
+
+    revalidatePath(`/admin/laporan/${laporanId}`);
+    return updated;
 }

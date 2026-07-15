@@ -18,7 +18,11 @@ export default async function AdminReportPage({ params }: { params: Promise<{ id
             title="Detail Laporan"
             subtitle="Informasi mendalam & tindak lanjut"
         >
-            <AdminReportDetail report={report} currentUserId={(session.user as any).id} />
+            <AdminReportDetail 
+                report={report} 
+                currentUserId={(session.user as any).id} 
+                currentUserRole={(session.user as any).role}
+            />
         </AdminLayout>
     );
 }

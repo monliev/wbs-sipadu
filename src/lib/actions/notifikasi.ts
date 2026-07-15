@@ -66,7 +66,10 @@ import { generateTrackingToken } from "@/lib/auth-utils";
  */
 export async function notifyNewReport(laporan: any) {
     const baseUrl = process.env.NEXTAUTH_URL || "https://wbs.inspektorat.trenggalekkab.go.id";
-    const token = generateTrackingToken(laporan.kode, laporan.no_hp_pelapor);
+    const { decrypt } = require("@/lib/crypto");
+    const decryptedNoHp = decrypt(laporan.no_hp_pelapor);
+    
+    const token = generateTrackingToken(laporan.kode, decryptedNoHp);
     const trackingLink = `${baseUrl}/laporan/cek?kode=${laporan.kode}&token=${token}`;
 
     const msg = `Halo ${laporan.nama_pelapor},\n\nLaporan Anda dengan kode *${laporan.kode}* telah kami terima.\n\nJudul: ${laporan.judul}\nStatus: Menunggu Verifikasi\n\nAnda dapat mengecek progres secara berkala melalui tautan pelacakan langsung berikut:\n${trackingLink}\n\nTerima kasih.`;
@@ -81,7 +84,7 @@ export async function notifyNewReport(laporan: any) {
     });
 
     // Send WhatsApp
-    const waResult = await sendWhatsApp(laporan.no_hp_pelapor, msg);
+    const waResult = await sendWhatsApp(decryptedNoHp, msg);
 
     if (waResult.success) {
         await prisma.notifikasi.update({
@@ -98,7 +101,10 @@ export async function notifyNewReport(laporan: any) {
  */
 export async function notifyStatusChange(laporan: any, oldStatus: string, newStatus: string, notes: string) {
     const baseUrl = process.env.NEXTAUTH_URL || "https://wbs.inspektorat.trenggalekkab.go.id";
-    const token = generateTrackingToken(laporan.kode, laporan.no_hp_pelapor);
+    const { decrypt } = require("@/lib/crypto");
+    const decryptedNoHp = decrypt(laporan.no_hp_pelapor);
+
+    const token = generateTrackingToken(laporan.kode, decryptedNoHp);
     const trackingLink = `${baseUrl}/laporan/cek?kode=${laporan.kode}&token=${token}`;
 
     const msg = `UPDATE SIPADU: Laporan *${laporan.kode}* Anda telah berubah status dari ${oldStatus} menjadi *${newStatus.toUpperCase()}*.\n\nCatatan Petugas:\n"${notes}"\n\nUntuk melihat rincian riwayat lengkap, silakan kunjungi:\n${trackingLink}\n\nTerima kasih.`;
@@ -111,7 +117,7 @@ export async function notifyStatusChange(laporan: any, oldStatus: string, newSta
         }
     });
 
-    const waResult = await sendWhatsApp(laporan.no_hp_pelapor, msg);
+    const waResult = await sendWhatsApp(decryptedNoHp, msg);
 
     if (waResult.success) {
         await prisma.notifikasi.update({

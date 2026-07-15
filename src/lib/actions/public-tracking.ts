@@ -46,8 +46,11 @@ export async function getPublicReportDetail(kode: string, token: string) {
 
     if (!reportInfo) return null;
 
+    const { decrypt } = require("@/lib/crypto");
+    const decryptedNoHp = decrypt(reportInfo.no_hp_pelapor);
+
     // Verifikasi validitas token
-    const isValid = verifyTrackingToken(kode, reportInfo.no_hp_pelapor, token);
+    const isValid = verifyTrackingToken(kode, decryptedNoHp, token);
     if (!isValid) {
         throw new Error("Akses ditolak: Token tidak valid untuk laporan ini.");
     }
@@ -78,6 +81,8 @@ export async function getPublicReportDetail(kode: string, token: string) {
                     teks: true,
                     created_at: true,
                     user_id: true,
+                    file_url: true,
+                    file_name: true
                 }
             },
             lampiran: {
@@ -94,7 +99,7 @@ export async function getPublicReportDetail(kode: string, token: string) {
 }
 
 
-export async function sendPublicMessage(laporanId: string, text: string) {
+export async function sendPublicMessage(laporanId: string, text: string, fileUrl?: string, fileName?: string) {
     const validated = messageSchema.parse({ laporanId, text });
     checkRateLimit(`msg-${laporanId}`, 5000); // 5s cooldown per report thread
 
@@ -103,8 +108,10 @@ export async function sendPublicMessage(laporanId: string, text: string) {
             laporan_id: validated.laporanId,
             user_id: null,
             teks: validated.text,
+            file_url: fileUrl || null,
+            file_name: fileName || null,
             is_internal: false
-        } as any
+        }
     });
 
     revalidatePath("/laporan/cek");

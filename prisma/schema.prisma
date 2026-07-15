@@ -77,6 +77,8 @@ model Pesan {
   laporan_id  String
   user_id     String?
   teks        String @db.Text
+  file_url    String? @db.VarChar(512)
+  file_name   String? @db.VarChar(255)
   is_internal Boolean  @default(false)
   created_at  DateTime @default(now())
   laporan     Laporan  @relation(fields: [laporan_id], references: [id])
@@ -146,6 +148,7 @@ enum LaporanJenis {
 enum LaporanStatus {
   menunggu
   verifikasi
+  klarifikasi
   proses
   selesai
   ditolak

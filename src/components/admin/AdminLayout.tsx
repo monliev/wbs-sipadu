@@ -23,6 +23,7 @@ export default function AdminLayout({
         { label: "Dashboard Pimpinan", href: "/admin/pimpinan", icon: PieChart, roles: ["pimpinan"] },
         { label: "Kelola Laporan", href: "/admin/laporan", icon: FileText, roles: ["petugas", "asn", "pimpinan"] },
         { label: "Manajemen User", href: "/admin/users", icon: Users, roles: ["pimpinan"] },
+        { label: "Profil Saya", href: "/admin/profil", icon: User, roles: ["petugas", "asn", "pimpinan"] },
     ].filter(item => item.roles.includes(role || ""));
 
     return (

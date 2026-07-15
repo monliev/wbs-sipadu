@@ -55,7 +55,7 @@ export async function createLaporan(data: LaporanFormData, lampiran: Array<{ url
             tanggal_kejadian: new Date(validated.tanggal_kejadian),
             is_anonim: validated.is_anonim,
             nama_pelapor: validated.nama_pelapor,
-            no_hp_pelapor: validated.no_hp_pelapor, // In real app, encrypt this
+            no_hp_pelapor: require("@/lib/crypto").encrypt(validated.no_hp_pelapor),
             sla_deadline: slaDeadline,
             status: "menunggu",
             lampiran: {
