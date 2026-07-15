@@ -77,32 +77,44 @@ export default function UserManagement() {
 
     const handleRoleChange = async (userId: string, newRole: any) => {
         try {
-            await updateUserRole(userId, newRole);
+            const res = await updateUserRole(userId, newRole);
+            if (res && !res.success) {
+                toast.error(res.error || "Gagal memperbarui role");
+                return;
+            }
             setUsers(users.map(u => u.id === userId ? { ...u, role: newRole } : u));
             toast.success("Role user berhasil diperbarui");
         } catch (error: any) {
-            toast.error(error.message || "Gagal memperbarui role");
+            toast.error("Gagal memperbarui role");
         }
     };
 
     const handleStatusToggle = async (userId: string, currentStatus: boolean) => {
         try {
-            await toggleUserStatus(userId, !currentStatus);
+            const res = await toggleUserStatus(userId, !currentStatus);
+            if (res && !res.success) {
+                toast.error(res.error || "Gagal mengubah status");
+                return;
+            }
             setUsers(users.map(u => u.id === userId ? { ...u, is_aktif: !currentStatus } : u));
             toast.success(`User berhasil ${!currentStatus ? 'diaktifkan' : 'dinonaktifkan'}`);
         } catch (error: any) {
-            toast.error(error.message || "Gagal mengubah status");
+            toast.error("Gagal mengubah status");
         }
     };
 
     const handleDeleteUser = async (userId: string) => {
         if (!confirm("Apakah Anda yakin ingin menghapus user ini?")) return;
         try {
-            await deleteUser(userId);
+            const res = await deleteUser(userId);
+            if (res && !res.success) {
+                toast.error(res.error || "Gagal menghapus user");
+                return;
+            }
             setUsers(users.filter(u => u.id !== userId));
             toast.success("User berhasil dihapus");
         } catch (error: any) {
-            toast.error(error.message || "Gagal menghapus user");
+            toast.error("Gagal menghapus user");
         }
     };
 
@@ -123,13 +135,19 @@ export default function UserManagement() {
                 payload.opd_id = parseInt(payload.opd_id);
             }
 
-            await createUser(payload);
+            const res = await createUser(payload);
+            if (res && !res.success) {
+                toast.error(res.error || "Gagal membuat user");
+                setIsSubmitting(false);
+                return;
+            }
+            
             toast.success("User berhasil ditambahkan!");
             setIsCreateOpen(false);
             setFormData({ nama: "", email: "", role: "petugas", password: "", no_hp: "", opd_id: "" });
             fetchData();
         } catch (error: any) {
-             toast.error(error.message || "Gagal membuat user");
+             toast.error("Gagal membuat user");
         } finally {
             setIsSubmitting(false);
         }
@@ -140,12 +158,17 @@ export default function UserManagement() {
         if (!selectedUser) return;
         setIsSubmitting(true);
         try {
-            await resetUserPassword(selectedUser.id, newPassword);
+            const res = await resetUserPassword(selectedUser.id, newPassword);
+            if (res && !res.success) {
+                toast.error(res.error || "Gagal mereset password");
+                setIsSubmitting(false);
+                return;
+            }
             toast.success("Password berhasil di-reset!");
             setIsResetOpen(false);
             setNewPassword("");
         } catch (error: any) {
-            toast.error(error.message || "Gagal mereset password");
+            toast.error("Gagal mereset password");
         } finally {
             setIsSubmitting(false);
         }
