@@ -5,13 +5,14 @@ import { requireAdmin } from "@/lib/auth-utils";
 
 export async function getAdminStats() {
     await requireAdmin();
-    const total = await prisma.laporan.count();
-    const menunggu = await prisma.laporan.count({ where: { status: "menunggu" } });
-    const proses = await prisma.laporan.count({ where: { status: "proses" } });
-    const selesai = await prisma.laporan.count({ where: { status: "selesai" } });
+    const total = await prisma.laporan.count({ where: { is_deleted: false } });
+    const menunggu = await prisma.laporan.count({ where: { status: "menunggu", is_deleted: false } });
+    const proses = await prisma.laporan.count({ where: { status: "proses", is_deleted: false } });
+    const selesai = await prisma.laporan.count({ where: { status: "selesai", is_deleted: false } });
 
     const perKategori = await prisma.laporan.groupBy({
         by: ["jenis"],
+        where: { is_deleted: false },
         _count: { _all: true }
     });
 
@@ -24,12 +25,15 @@ export async function getAdminStats() {
     };
 }
 
-export async function getAllLaporan(filter?: any) {
+export async function getAllLaporan(filter?: any, showDeleted: boolean = false) {
     const session = await requireAdmin();
     const role = (session.user as any).role;
     const opdId = (session.user as any).opd_id;
 
-    let finalFilter = filter || {};
+    let finalFilter: any = {
+        is_deleted: showDeleted,
+        ...(filter || {})
+    };
 
     if (role === "asn") {
         if (!opdId) {
@@ -48,6 +52,7 @@ export async function getAllLaporan(filter?: any) {
         orderBy: { created_at: "desc" }
     });
 }
+
 
 export async function updateLaporanStatus(id: string, status: any, catatan?: string) {
     const session = await requireAdmin();

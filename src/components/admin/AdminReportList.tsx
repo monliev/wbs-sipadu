@@ -3,13 +3,15 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getAllLaporan } from "@/lib/actions/admin";
+import { restoreLaporan } from "@/lib/actions/admin-detail";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Search, Filter, ArrowRight, Loader2, User, FileText, Calendar, ChevronRight } from "lucide-react";
+import { Search, Filter, ArrowRight, Loader2, User, FileText, Calendar, ChevronRight, RotateCcw, Archive, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { toast } from "sonner";
 
 export default function AdminReportList() {
     const router = useRouter();
@@ -17,13 +19,15 @@ export default function AdminReportList() {
     const [filteredLaporan, setFilteredLaporan] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Filters
+    // View Mode & Filters
+    const [viewMode, setViewMode] = useState<"aktif" | "terhapus">("aktif");
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("semua");
+    const [restoringId, setRestoringId] = useState<string | null>(null);
 
-    useEffect(() => {
+    const loadData = (showDeleted: boolean) => {
         setIsLoading(true);
-        getAllLaporan().then((data) => {
+        getAllLaporan(undefined, showDeleted).then((data) => {
             setLaporan(data);
             setFilteredLaporan(data);
             setIsLoading(false);
@@ -31,7 +35,26 @@ export default function AdminReportList() {
             console.error("Failed to fetch reports:", err);
             setIsLoading(false);
         });
-    }, []);
+    };
+
+    useEffect(() => {
+        loadData(viewMode === "terhapus");
+    }, [viewMode]);
+
+    const handleRestore = async (e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
+        setRestoringId(id);
+        try {
+            await restoreLaporan(id);
+            toast.success("Laporan berhasil dipulihkan!");
+            loadData(true);
+        } catch (err: any) {
+            toast.error(err.message || "Gagal memulihkan laporan.");
+        } finally {
+            setRestoringId(null);
+        }
+    };
+
 
     useEffect(() => {
         let result = laporan;
@@ -63,6 +86,30 @@ export default function AdminReportList() {
 
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
+            {/* View Mode Tabs (Aktif vs Terhapus) */}
+            <div className="flex border-b border-slate-200 gap-2">
+                <button
+                    onClick={() => setViewMode("aktif")}
+                    className={`pb-3 px-4 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+                        viewMode === "aktif"
+                            ? "border-primary text-primary"
+                            : "border-transparent text-slate-400 hover:text-slate-600"
+                    }`}
+                >
+                    <FileText className="h-4 w-4" /> Laporan Aktif
+                </button>
+                <button
+                    onClick={() => setViewMode("terhapus")}
+                    className={`pb-3 px-4 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+                        viewMode === "terhapus"
+                            ? "border-red-500 text-red-600"
+                            : "border-transparent text-slate-400 hover:text-slate-600"
+                    }`}
+                >
+                    <Archive className="h-4 w-4 text-red-500" /> Terhapus / Disembunyikan
+                </button>
+            </div>
+
             <Card className="border-none shadow-sm bg-white">
                 <CardHeader className="pb-3 border-b">
                     <CardTitle className="text-lg font-bold flex items-center gap-2">
@@ -154,18 +201,37 @@ export default function AdminReportList() {
                                                 {format(new Date(item.created_at), "dd MMM yyyy", { locale: id })}
                                             </td>
                                             <td className="px-6 py-4 text-center">
-                                                <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border shadow-sm ${item.status === 'selesai' ? 'bg-green-50 text-green-700 border-green-200' :
-                                                    item.status === 'menunggu' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
-                                                        item.status === 'proses' ? 'bg-purple-50 text-purple-700 border-purple-200' :
-                                                            'bg-blue-50 text-blue-700 border-blue-200'
-                                                    }`}>
-                                                    {item.status}
-                                                </span>
+                                                {viewMode === "terhapus" ? (
+                                                    <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase border bg-red-50 text-red-700 border-red-200">
+                                                        TERHAPUS / ARSIP
+                                                    </span>
+                                                ) : (
+                                                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border shadow-sm ${item.status === 'selesai' ? 'bg-green-50 text-green-700 border-green-200' :
+                                                        item.status === 'menunggu' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
+                                                            item.status === 'proses' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                                                                'bg-blue-50 text-blue-700 border-blue-200'
+                                                        }`}>
+                                                        {item.status}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4 text-right">
-                                                <Button size="sm" variant="ghost" className="h-8 w-8 p-0 rounded-full group-hover:bg-primary group-hover:text-white transition-all shadow-none">
-                                                    <ArrowRight className="h-4 w-4" />
-                                                </Button>
+                                                {viewMode === "terhapus" ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="text-xs font-bold gap-1 text-green-700 border-green-300 hover:bg-green-50"
+                                                        onClick={(e) => handleRestore(e, item.id)}
+                                                        disabled={restoringId === item.id}
+                                                    >
+                                                        <RotateCcw className={`h-3.5 w-3.5 ${restoringId === item.id ? 'animate-spin' : ''}`} />
+                                                        {restoringId === item.id ? "Memulihkan..." : "Pulihkan"}
+                                                    </Button>
+                                                ) : (
+                                                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0 rounded-full group-hover:bg-primary group-hover:text-white transition-all shadow-none">
+                                                        <ArrowRight className="h-4 w-4" />
+                                                    </Button>
+                                                )}
                                             </td>
                                         </tr>
                                     ))
@@ -176,7 +242,9 @@ export default function AdminReportList() {
                                                 <div className="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">
                                                     <Search className="h-6 w-6 text-slate-300" />
                                                 </div>
-                                                <p className="text-slate-500 font-medium capitalize">Tidak ada laporan ditemukan</p>
+                                                <p className="text-slate-500 font-medium capitalize">
+                                                    {viewMode === "terhapus" ? "Tidak ada laporan terhapus" : "Tidak ada laporan ditemukan"}
+                                                </p>
                                                 <p className="text-xs text-slate-400 px-10">Coba ubah kata kunci pencarian atau filter status Anda.</p>
                                             </div>
                                         </td>
@@ -190,3 +258,4 @@ export default function AdminReportList() {
         </div>
     );
 }
+

@@ -182,7 +182,8 @@ export async function getPengaturan() {
                 id: "system",
                 recaptcha_site_key: "",
                 recaptcha_secret_key: "",
-                is_recaptcha_active: false
+                is_recaptcha_active: false,
+                allow_hard_delete: true
             }
         });
     }
@@ -190,7 +191,7 @@ export async function getPengaturan() {
     return pengaturan;
 }
 
-export async function updatePengaturan(data: { recaptcha_site_key: string; recaptcha_secret_key: string; is_recaptcha_active: boolean }) {
+export async function updatePengaturan(data: { recaptcha_site_key: string; recaptcha_secret_key: string; is_recaptcha_active: boolean; allow_hard_delete?: boolean }) {
     const { requirePimpinan } = require("@/lib/auth-utils");
     await requirePimpinan(); // Hanya pimpinan yang boleh menyimpan/mengedit settings
 
@@ -199,13 +200,15 @@ export async function updatePengaturan(data: { recaptcha_site_key: string; recap
         update: {
             recaptcha_site_key: data.recaptcha_site_key,
             recaptcha_secret_key: data.recaptcha_secret_key,
-            is_recaptcha_active: data.is_recaptcha_active
+            is_recaptcha_active: data.is_recaptcha_active,
+            ...(data.allow_hard_delete !== undefined && { allow_hard_delete: data.allow_hard_delete })
         },
         create: {
             id: "system",
             recaptcha_site_key: data.recaptcha_site_key,
             recaptcha_secret_key: data.recaptcha_secret_key,
-            is_recaptcha_active: data.is_recaptcha_active
+            is_recaptcha_active: data.is_recaptcha_active,
+            allow_hard_delete: data.allow_hard_delete ?? true
         }
     });
 
@@ -225,3 +228,99 @@ export async function getPublicSettings() {
 
     return pengaturan || { is_recaptcha_active: false, recaptcha_site_key: null };
 }
+
+export async function deleteLaporan(laporanId: string, confirmationKode: string, alasan: string) {
+    const { requirePimpinan } = require("@/lib/auth-utils");
+    const session = await requirePimpinan();
+    const userId = (session.user as any).id;
+
+    if (!alasan || alasan.trim().length < 3) {
+        throw new Error("Alasan penghapusan wajib diisi (minimal 3 karakter).");
+    }
+
+    const laporan = await prisma.laporan.findUnique({
+        where: { id: laporanId },
+        select: { id: true, kode: true, status: true }
+    });
+
+    if (!laporan) {
+        throw new Error("Laporan tidak ditemukan.");
+    }
+
+    if (laporan.kode.trim() !== confirmationKode.trim()) {
+        throw new Error("Kode konfirmasi tidak sesuai dengan kode laporan ini.");
+    }
+
+    // Cek pengaturan mode hapus (Hard Delete vs Soft Delete)
+    const pengaturan = await getPengaturan();
+    const isHardDeleteMode = pengaturan?.allow_hard_delete ?? true;
+
+    if (isHardDeleteMode) {
+        console.log(`[AUDIT HARD DELETE] Kode: ${laporan.kode}, ID: ${laporanId}, Alasan: ${alasan}`);
+        await prisma.$transaction(async (tx) => {
+            await tx.lampiran.deleteMany({ where: { laporan_id: laporanId } });
+            await tx.pesan.deleteMany({ where: { laporan_id: laporanId } });
+            await tx.riwayatStatus.deleteMany({ where: { laporan_id: laporanId } });
+            await tx.notifikasi.deleteMany({ where: { laporan_id: laporanId } });
+            await tx.laporan.delete({ where: { id: laporanId } });
+        });
+    } else {
+        console.log(`[AUDIT SOFT DELETE / ARSIP] Kode: ${laporan.kode}, ID: ${laporanId}, Alasan: ${alasan}`);
+        await prisma.laporan.update({
+            where: { id: laporanId },
+            data: {
+                is_deleted: true,
+                deleted_at: new Date(),
+                riwayat: {
+                    create: {
+                        status_lama: laporan.status,
+                        status_baru: laporan.status,
+                        catatan: `[DISAMARKAN / TERHAPUS]: ${alasan}`,
+                        changed_by: userId
+                    }
+                }
+            }
+        });
+    }
+
+    revalidatePath("/admin/laporan");
+    revalidatePath("/admin");
+
+    return { success: true, isHardDelete: isHardDeleteMode };
+}
+
+export async function restoreLaporan(laporanId: string) {
+    const { requirePimpinan } = require("@/lib/auth-utils");
+    const session = await requirePimpinan();
+    const userId = (session.user as any).id;
+
+    const laporan = await prisma.laporan.findUnique({
+        where: { id: laporanId },
+        select: { id: true, kode: true, status: true }
+    });
+
+    if (!laporan) throw new Error("Laporan tidak ditemukan.");
+
+    await prisma.laporan.update({
+        where: { id: laporanId },
+        data: {
+            is_deleted: false,
+            deleted_at: null,
+            riwayat: {
+                create: {
+                    status_lama: laporan.status,
+                    status_baru: laporan.status,
+                    catatan: "Laporan dipulihkan kembali dari arsip terhapus.",
+                    changed_by: userId
+                }
+            }
+        }
+    });
+
+    revalidatePath("/admin/laporan");
+    revalidatePath("/admin");
+
+    return { success: true };
+}
+
+

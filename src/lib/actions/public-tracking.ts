@@ -39,8 +39,8 @@ export async function getPublicReportDetail(kode: string, token: string) {
     }
 
     // Ambil nomor HP pelapor untuk validasi token
-    const reportInfo = await prisma.laporan.findUnique({
-        where: { kode },
+    const reportInfo = await prisma.laporan.findFirst({
+        where: { kode, is_deleted: false },
         select: { no_hp_pelapor: true }
     });
 

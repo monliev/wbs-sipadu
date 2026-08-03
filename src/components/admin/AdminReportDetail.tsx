@@ -8,11 +8,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, User, FileText, Send, Image as ImageIcon, ChevronRight, Paperclip, X } from "lucide-react";
+import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, User, FileText, Send, Image as ImageIcon, ChevronRight, Paperclip, X, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-import { updateReportStatus, sendAdminMessage, getAssignableStaf, assignReportPetugas } from "@/lib/actions/admin-detail";
+import { updateReportStatus, sendAdminMessage, getAssignableStaf, assignReportPetugas, deleteLaporan } from "@/lib/actions/admin-detail";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+
 
 export default function AdminReportDetail({ report, currentUserId, currentUserRole }: { report: any, currentUserId: string, currentUserRole: string }) {
     const [status, setStatus] = useState(report.status);
@@ -27,6 +38,39 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
     const [stafList, setStafList] = useState<any[]>([]);
     const [assignedStafId, setAssignedStafId] = useState(report.petugas_id || "none");
     const [isAssigning, setIsAssigning] = useState(false);
+
+    // Delete Modal State (Secure Delete for Pimpinan)
+    const router = useRouter();
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [confirmKodeInput, setConfirmKodeInput] = useState("");
+    const [deleteReason, setDeleteReason] = useState("");
+    const [isDeleting, setIsDeleting] = useState(false);
+
+    const handleDeleteReport = async () => {
+        if (confirmKodeInput.trim() !== report.kode) {
+            toast.error("Kode konfirmasi tidak cocok dengan kode laporan.");
+            return;
+        }
+        if (!deleteReason.trim() || deleteReason.trim().length < 3) {
+            toast.error("Harap isi alasan penghapusan laporan (minimal 3 karakter).");
+            return;
+        }
+
+        setIsDeleting(true);
+        try {
+            const res = await deleteLaporan(report.id, confirmKodeInput.trim(), deleteReason.trim());
+            if (res.success) {
+                toast.success(`Laporan ${report.kode} telah berhasil dihapus secara permanen.`);
+                setIsDeleteModalOpen(false);
+                router.push("/admin/laporan");
+            }
+        } catch (err: any) {
+            toast.error(err.message || "Gagal menghapus laporan.");
+        } finally {
+            setIsDeleting(false);
+        }
+    };
+
 
     useEffect(() => {
         if (currentUserRole === "pimpinan") {
@@ -506,7 +550,92 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                         </div>
                     </CardContent>
                 </Card>
+
+                {currentUserRole === "pimpinan" && (
+                    <Card className="border-red-200 bg-red-50/20">
+                        <CardHeader className="bg-red-50/50 pb-3">
+                            <CardTitle className="text-sm font-bold flex items-center gap-2 text-red-700">
+                                <Trash2 className="h-4 w-4 text-red-600" />
+                                Hapus Laporan (Permanen)
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-4 space-y-3">
+                            <p className="text-xs text-slate-600 leading-relaxed">
+                                Fitur Khusus Pimpinan: Hapus laporan dummy/pengetesan atau spam secara permanen beserta seluruh percakapan & berkas lampiran.
+                            </p>
+                            <Button
+                                variant="destructive"
+                                className="w-full text-xs font-bold gap-2 bg-red-600 hover:bg-red-700"
+                                onClick={() => {
+                                    setConfirmKodeInput("");
+                                    setDeleteReason("");
+                                    setIsDeleteModalOpen(true);
+                                }}
+                            >
+                                <Trash2 className="h-4 w-4" /> Hapus Laporan Ini
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
+
+            {/* Dialog Konfirmasi Hapus Laporan */}
+            <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-red-600">
+                            <Trash2 className="h-5 w-5" />
+                            Konfirmasi Hapus Laporan
+                        </DialogTitle>
+                        <DialogDescription>
+                            Tindakan ini bersifat <strong>permanen dan tidak dapat dibatalkan</strong>. Seluruh berkas lampiran, pesan obrolan, dan riwayat laporan ini akan dihapus dari sistem database.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-4 py-2">
+                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 font-medium">
+                            Ketik kode laporan <span className="font-mono font-bold text-red-900 bg-red-100 px-1.5 py-0.5 rounded">{report.kode}</span> di bawah ini untuk mengonfirmasi penghapusan.
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-bold">Kode Konfirmasi:</Label>
+                            <Input
+                                placeholder={report.kode}
+                                value={confirmKodeInput}
+                                onChange={(e) => setConfirmKodeInput(e.target.value)}
+                                className="font-mono text-sm uppercase"
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-bold">Alasan Penghapusan (Wajib):</Label>
+                            <Textarea
+                                placeholder="Contoh: Pembersihan data dummy saat pengetesan / Laporan Spam"
+                                rows={3}
+                                value={deleteReason}
+                                onChange={(e) => setDeleteReason(e.target.value)}
+                                className="text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <DialogFooter className="gap-2">
+                        <DialogClose asChild>
+                            <Button variant="outline" size="sm" disabled={isDeleting}>Batal</Button>
+                        </DialogClose>
+                        <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={handleDeleteReport}
+                            disabled={isDeleting || confirmKodeInput.trim() !== report.kode || deleteReason.trim().length < 3}
+                            className="gap-2 bg-red-600 hover:bg-red-700"
+                        >
+                            {isDeleting ? "Menghapus..." : "Ya, Hapus Permanen"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
+

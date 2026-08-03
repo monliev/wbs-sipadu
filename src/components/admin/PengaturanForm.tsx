@@ -13,6 +13,7 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
     const [siteKey, setSiteKey] = useState(initialData?.recaptcha_site_key || "");
     const [secretKey, setSecretKey] = useState(initialData?.recaptcha_secret_key || "");
     const [isActive, setIsActive] = useState(initialData?.is_recaptcha_active || false);
+    const [allowHardDelete, setAllowHardDelete] = useState(initialData?.allow_hard_delete ?? true);
     
     const [showSecret, setShowSecret] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -30,7 +31,8 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
             await updatePengaturan({
                 recaptcha_site_key: siteKey.trim(),
                 recaptcha_secret_key: secretKey.trim(),
-                is_recaptcha_active: isActive
+                is_recaptcha_active: isActive,
+                allow_hard_delete: allowHardDelete
             });
             toast.success("Konfigurasi pengaturan sistem berhasil disimpan!");
         } catch (error: any) {
@@ -42,6 +44,51 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl">
+            {/* Card Mode Hapus Laporan (Dev vs Prod) */}
+            <Card className="border-amber-200 shadow-sm bg-amber-50/10">
+                <CardHeader className="bg-amber-50/40 pb-4">
+                    <CardTitle className="text-lg font-bold flex items-center gap-2 text-amber-900">
+                        <Settings className="h-5 w-5 text-amber-600" /> Mode Penghapusan Laporan (Pengujian vs Operasional)
+                    </CardTitle>
+                    <CardDescription>
+                        Atur perilaku eksekusi tombol Hapus Laporan untuk pengetesan (Development) atau penggunaan nyata (Production).
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-6 space-y-4">
+                    <div className="flex items-center justify-between p-4 bg-white rounded-xl border border-amber-200 shadow-xs">
+                        <div className="space-y-1 pr-4">
+                            <div className="flex items-center gap-2">
+                                <Label className="text-sm font-bold text-slate-800">Mode Hard Delete (Development / Testing)</Label>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
+                                    allowHardDelete ? 'bg-red-50 text-red-700 border-red-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                                }`}>
+                                    {allowHardDelete ? 'HARD DELETE AKTIF' : 'SOFT DELETE (PROD)'}
+                                </span>
+                            </div>
+                            <p className="text-xs text-slate-500 leading-relaxed">
+                                {allowHardDelete ? (
+                                    <strong className="text-red-600">AKTIF (Mode Testing):</strong>
+                                ) : (
+                                    <strong className="text-blue-600">NONAKTIF (Mode Production):</strong>
+                                )}
+                                {' '}
+                                {allowHardDelete 
+                                    ? "Laporan dummy akan dihapus permanen dan bersih dari database beserta lampirannya."
+                                    : "Laporan yang dihapus tidak dihilangkan dari database, melainkan disembunyikan/diarsip ke menu 'Terhapus'."
+                                }
+                            </p>
+                        </div>
+                        <input
+                            type="checkbox"
+                            className="h-6 w-6 accent-amber-600 cursor-pointer shrink-0"
+                            checked={allowHardDelete}
+                            onChange={(e) => setAllowHardDelete(e.target.checked)}
+                            disabled={isSaving}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+
             <Card className="border-slate-100 shadow-sm">
                 <CardHeader className="bg-slate-50/50 pb-4">
                     <CardTitle className="text-lg font-bold flex items-center gap-2 text-slate-800">
@@ -123,3 +170,4 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
         </form>
     );
 }
+

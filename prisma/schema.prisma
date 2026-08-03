@@ -48,6 +48,8 @@ model Laporan {
   last_nudge_at    DateTime?
   rating           Int?
   ulasan           String? @db.Text
+  is_deleted       Boolean         @default(false)
+  deleted_at       DateTime?
   lampiran         Lampiran[]
   opd              OPD             @relation(fields: [opd_id], references: [id])
   petugas          User?           @relation("PetugasLaporan", fields: [petugas_id], references: [id])
@@ -144,6 +146,7 @@ model Pengaturan {
   recaptcha_site_key   String? @db.VarChar(255)
   recaptcha_secret_key String? @db.VarChar(255)
   is_recaptcha_active  Boolean @default(false)
+  allow_hard_delete    Boolean @default(true)
 
   @@map("pengaturan")
 }
