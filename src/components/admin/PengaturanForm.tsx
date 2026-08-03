@@ -16,6 +16,7 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
     const [allowHardDelete, setAllowHardDelete] = useState(initialData?.allow_hard_delete ?? true);
     
     const [showSecret, setShowSecret] = useState(false);
+    const [showDevOptions, setShowDevOptions] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -44,51 +45,7 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl">
-            {/* Card Mode Hapus Laporan (Dev vs Prod) */}
-            <Card className="border-amber-200 shadow-sm bg-amber-50/10">
-                <CardHeader className="bg-amber-50/40 pb-4">
-                    <CardTitle className="text-lg font-bold flex items-center gap-2 text-amber-900">
-                        <Settings className="h-5 w-5 text-amber-600" /> Mode Penghapusan Laporan (Pengujian vs Operasional)
-                    </CardTitle>
-                    <CardDescription>
-                        Atur perilaku eksekusi tombol Hapus Laporan untuk pengetesan (Development) atau penggunaan nyata (Production).
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-6 space-y-4">
-                    <div className="flex items-center justify-between p-4 bg-white rounded-xl border border-amber-200 shadow-xs">
-                        <div className="space-y-1 pr-4">
-                            <div className="flex items-center gap-2">
-                                <Label className="text-sm font-bold text-slate-800">Mode Hard Delete (Development / Testing)</Label>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
-                                    allowHardDelete ? 'bg-red-50 text-red-700 border-red-200' : 'bg-blue-50 text-blue-700 border-blue-200'
-                                }`}>
-                                    {allowHardDelete ? 'HARD DELETE AKTIF' : 'SOFT DELETE (PROD)'}
-                                </span>
-                            </div>
-                            <p className="text-xs text-slate-500 leading-relaxed">
-                                {allowHardDelete ? (
-                                    <strong className="text-red-600">AKTIF (Mode Testing):</strong>
-                                ) : (
-                                    <strong className="text-blue-600">NONAKTIF (Mode Production):</strong>
-                                )}
-                                {' '}
-                                {allowHardDelete 
-                                    ? "Laporan dummy akan dihapus permanen dan bersih dari database beserta lampirannya."
-                                    : "Laporan yang dihapus tidak dihilangkan dari database, melainkan disembunyikan/diarsip ke menu 'Terhapus'."
-                                }
-                            </p>
-                        </div>
-                        <input
-                            type="checkbox"
-                            className="h-6 w-6 accent-amber-600 cursor-pointer shrink-0"
-                            checked={allowHardDelete}
-                            onChange={(e) => setAllowHardDelete(e.target.checked)}
-                            disabled={isSaving}
-                        />
-                    </div>
-                </CardContent>
-            </Card>
-
+            {/* Utama: Integrasi Google reCAPTCHA v2 */}
             <Card className="border-slate-100 shadow-sm">
                 <CardHeader className="bg-slate-50/50 pb-4">
                     <CardTitle className="text-lg font-bold flex items-center gap-2 text-slate-800">
@@ -162,7 +119,43 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
                 </CardContent>
             </Card>
 
-            <div className="flex justify-end gap-3">
+            {/* Subtle Collapsible Dev Options */}
+            <div className="pt-1">
+                <button
+                    type="button"
+                    onClick={() => setShowDevOptions(!showDevOptions)}
+                    className="text-xs font-medium text-slate-400 hover:text-slate-600 flex items-center gap-1.5 transition-colors cursor-pointer border-none bg-transparent p-0"
+                >
+                    <Settings className="h-3.5 w-3.5" />
+                    {showDevOptions ? "Sembunyikan Pengaturan Lanjutan" : "Opsi Lanjutan Pemeliharaan Data"}
+                </button>
+
+                {showDevOptions && (
+                    <Card className="border-slate-200 bg-slate-50/50 shadow-none mt-3 animate-in fade-in duration-300">
+                        <CardContent className="pt-4 pb-4">
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-0.5 pr-4">
+                                    <Label className="text-xs font-bold text-slate-700">Mode Hard Delete (Pengetesan / Development)</Label>
+                                    <p className="text-[11px] text-slate-500">
+                                        {allowHardDelete
+                                            ? "Aktif: Laporan dummy akan dihapus permanen dari database."
+                                            : "Nonaktif: Laporan yang dihapus akan disembunyikan ke menu 'Terhapus'."}
+                                    </p>
+                                </div>
+                                <input
+                                    type="checkbox"
+                                    className="h-5 w-5 accent-slate-700 cursor-pointer shrink-0"
+                                    checked={allowHardDelete}
+                                    onChange={(e) => setAllowHardDelete(e.target.checked)}
+                                    disabled={isSaving}
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
                 <Button type="submit" disabled={isSaving} className="font-bold">
                     {isSaving ? "Menyimpan..." : "Simpan Konfigurasi"}
                 </Button>
@@ -170,4 +163,5 @@ export default function PengaturanForm({ initialData }: { initialData: any }) {
         </form>
     );
 }
+
 
