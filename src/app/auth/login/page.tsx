@@ -14,6 +14,7 @@ export default function LoginPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [inactivityNotice, setInactivityNotice] = useState(false);
     const [formData, setFormData] = useState({
         email: "",
         password: "",
@@ -22,6 +23,15 @@ export default function LoginPage() {
         is_recaptcha_active: false,
         recaptcha_site_key: null
     });
+
+    useEffect(() => {
+        if (typeof window !== "undefined") {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("reason") === "inactivity") {
+                setInactivityNotice(true);
+            }
+        }
+    }, []);
 
     useEffect(() => {
         const fetchSettings = async () => {
@@ -132,6 +142,12 @@ export default function LoginPage() {
                             {error && (
                                 <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm flex items-center gap-2">
                                     <AlertCircle className="h-4 w-4" /> {error}
+                                </div>
+                            )}
+
+                            {inactivityNotice && (
+                                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 text-sm flex items-center gap-2">
+                                    <AlertCircle className="h-4 w-4 text-blue-600" /> Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.
                                 </div>
                             )}
 

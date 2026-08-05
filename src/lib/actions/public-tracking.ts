@@ -22,18 +22,26 @@ const ratingSchema = z.object({
 // Simple in-memory rate limiter (per IP would be better, but this is a start)
 const rateLimitMap = new Map<string, number>();
 
-function checkRateLimit(key: string, limitMs: number) {
+async function checkRateLimit(key: string, limitMs: number) {
+    const { getClientIp } = require("@/lib/rate-limit");
+    const ip = await getClientIp();
+    const compositeKey = `${key}:${ip}`;
+    
     const now = Date.now();
-    const last = rateLimitMap.get(key) || 0;
+    const last = rateLimitMap.get(compositeKey) || 0;
     if (now - last < limitMs) {
         throw new Error("Terlalu banyak permintaan. Silakan coba lagi nanti.");
     }
-    rateLimitMap.set(key, now);
+    rateLimitMap.set(compositeKey, now);
 }
 
 import { verifyTrackingToken } from "@/lib/auth-utils";
 
 export async function getPublicReportDetail(kode: string, token: string) {
+    // Rate Limiting: Maksimal 30x pelacakan per 15 menit per IP
+    const { checkRateLimit: checkIPRateLimit } = require("@/lib/rate-limit");
+    await checkIPRateLimit("public-tracking", 30, 15 * 60 * 1000, "Terlalu banyak permintaan pelacakan. Harap coba lagi dalam 15 menit.");
+
     if (!token) {
         throw new Error("Akses ditolak: Token pelacakan wajib disertakan.");
     }
@@ -101,7 +109,7 @@ export async function getPublicReportDetail(kode: string, token: string) {
 
 export async function sendPublicMessage(laporanId: string, text: string, fileUrl?: string, fileName?: string) {
     const validated = messageSchema.parse({ laporanId, text });
-    checkRateLimit(`msg-${laporanId}`, 5000); // 5s cooldown per report thread
+    await checkRateLimit(`msg-${laporanId}`, 5000); // 5s cooldown per report thread
 
     const message = await prisma.pesan.create({
         data: {
@@ -157,7 +165,7 @@ export async function nudgeReport(laporanId: string) {
 
 export async function submitReportRating(laporanId: string, rating: number, review: string) {
     const validated = ratingSchema.parse({ laporanId, rating, review });
-    checkRateLimit(`rating-${laporanId}`, 60000); // 1 min cooldown
+    await checkRateLimit(`rating-${laporanId}`, 60000); // 1 min cooldown
 
     await prisma.laporan.update({
         where: { id: validated.laporanId },

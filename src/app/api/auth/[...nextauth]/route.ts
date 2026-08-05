@@ -19,6 +19,10 @@ export const authOptions = {
                 recaptchaToken: { label: "reCAPTCHA", type: "text" }
             },
             async authorize(credentials: any) {
+                // Rate Limiting: Maksimal 5x percobaan login per 15 menit per IP
+                const { checkRateLimit } = require("@/lib/rate-limit");
+                await checkRateLimit("login-attempt", 5, 15 * 60 * 1000, "Terlalu banyak percobaan login gagal. Harap coba lagi dalam 15 menit.");
+
                 // 1. Verifikasi Google reCAPTCHA di server-side jika diaktifkan
                 const config = await prisma.pengaturan.findUnique({
                     where: { id: "system" }
@@ -127,8 +131,10 @@ export const authOptions = {
     pages: {
         signIn: "/auth/login",
     },
+    useSecureCookies: process.env.NODE_ENV === "production",
     session: {
         strategy: "jwt" as const,
+        maxAge: 30 * 60, // Sesi kadaluarsa setelah 30 menit tidak aktif (Auto Logout)
     },
     secret: process.env.NEXTAUTH_SECRET,
 };

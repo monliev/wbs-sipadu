@@ -6,20 +6,10 @@ import { revalidatePath } from "next/cache";
 import { nanoid } from "nanoid";
 import { notifyNewReport } from "./notifikasi";
 
-const submissionRateLimit = new Map<string, number>();
-
 export async function createLaporan(data: LaporanFormData, lampiran: Array<{ url: string; name: string; size: number; type: string }> = []) {
-    // Rate limit berbasis IP Address untuk mencegah spam/DoS
-    const { headers } = require("next/headers");
-    const headerList = await headers();
-    const ip = headerList.get("x-forwarded-for")?.split(",")[0] || "unknown";
-
-    const now = Date.now();
-    const last = submissionRateLimit.get(ip) || 0;
-    if (now - last < 30000) { // Cooldown 30 detik per IP
-        throw new Error("Batas pengiriman laporan tercapai. Harap tunggu 30 detik sebelum mengirim laporan baru.");
-    }
-    submissionRateLimit.set(ip, now);
+    // Rate Limiting: Maksimal 5 laporan per 30 menit per IP
+    const { checkRateLimit } = require("@/lib/rate-limit");
+    await checkRateLimit("create-report", 5, 30 * 60 * 1000, "Batas pengiriman laporan tercapai. Maksimal 5 laporan per 30 menit.");
 
     const validated = LaporanSchema.parse(data);
     const year = new Date().getFullYear();
