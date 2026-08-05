@@ -36,24 +36,34 @@ export default function LoginPage() {
         fetchSettings();
     }, []);
 
+    const recaptchaRef = (el: HTMLDivElement | null) => {
+        if (el && el.innerHTML === "" && (window as any).grecaptcha && recaptchaConfig.recaptcha_site_key) {
+            try {
+                (window as any).grecaptcha.render(el, {
+                    sitekey: recaptchaConfig.recaptcha_site_key,
+                });
+            } catch (e) {
+                console.warn("reCAPTCHA ref render error:", e);
+            }
+        }
+    };
+
     useEffect(() => {
         if (recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key) {
             const renderRecaptcha = () => {
-                const container = document.getElementById("recaptcha-container");
-                if (container && (window as any).grecaptcha && container.innerHTML === "") {
+                const el = document.getElementById("recaptcha-container");
+                if (el && el.innerHTML === "" && (window as any).grecaptcha) {
                     try {
-                        (window as any).grecaptcha.render("recaptcha-container", {
+                        (window as any).grecaptcha.render(el, {
                             sitekey: recaptchaConfig.recaptcha_site_key,
                         });
                     } catch (e) {
-                        console.warn("reCAPTCHA render error:", e);
+                        console.warn("reCAPTCHA onload render error:", e);
                     }
                 }
             };
 
-            if ((window as any).grecaptcha) {
-                setTimeout(renderRecaptcha, 150);
-            } else {
+            if (!(window as any).grecaptcha) {
                 (window as any).onRecaptchaLoad = () => {
                     renderRecaptcha();
                 };
@@ -167,7 +177,7 @@ export default function LoginPage() {
                                     </div>
                                     {recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key && (
                                         <div className="flex justify-center p-3 bg-slate-50 border-b">
-                                            <div id="recaptcha-container"></div>
+                                            <div id="recaptcha-container" ref={recaptchaRef}></div>
                                         </div>
                                     )}
                                     <Button
