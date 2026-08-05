@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import Link from "next/link";
 
 export default function LoginPage() {
     const router = useRouter();
+    const { data: session, status } = useSession();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [inactivityNotice, setInactivityNotice] = useState(false);
@@ -23,6 +24,12 @@ export default function LoginPage() {
         is_recaptcha_active: false,
         recaptcha_site_key: null
     });
+
+    useEffect(() => {
+        if (status === "authenticated") {
+            router.push("/admin");
+        }
+    }, [status, router]);
 
     useEffect(() => {
         if (typeof window !== "undefined") {
@@ -79,6 +86,17 @@ export default function LoginPage() {
             return () => clearInterval(interval);
         }
     }, [recaptchaConfig]);
+
+    if (status === "loading" || status === "authenticated") {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-slate-50">
+                <div className="text-center space-y-4">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
+                    <p className="text-slate-500 text-sm font-medium">Memuat sesi Anda...</p>
+                </div>
+            </div>
+        );
+    }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
