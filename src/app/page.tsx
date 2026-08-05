@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Shield, FileText, Search, BarChart3, MessageSquare, ArrowRight } from "lucide-react";
+import { Shield, FileText, Search, BarChart3, MessageSquare, ArrowRight, ClipboardSignature, KeyRound, MessagesSquare, CheckSquare } from "lucide-react";
 
 export default function Home() {
   return (
@@ -79,6 +79,72 @@ export default function Home() {
                 <p className="text-slate-500">
                   Laporan pelanggaran disiplin, kode etik, atau penyalahgunaan wewenang oleh ASN.
                 </p>
+              </div>
+            </div>
+          </div>
+        </section>
+        {/* Panduan Alur Pengaduan Section */}
+        <section className="w-full py-16 bg-slate-50 border-t border-b animate-in fade-in duration-500">
+          <div className="container px-4 md:px-6 mx-auto max-w-5xl">
+            <div className="text-center space-y-3 mb-12">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl text-slate-900">
+                Panduan Alur Pengaduan
+              </h2>
+              <p className="mx-auto max-w-2xl text-sm text-slate-500">
+                Bagaimana cara membuat aduan dan memantau penyelesaiannya di SIPADU? Ikuti 4 langkah mudah berikut:
+              </p>
+            </div>
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between relative hover:translate-y-[-4px] transition-transform duration-300">
+                <div className="space-y-3">
+                  <div className="absolute top-4 right-4 text-xs font-black text-primary/10 select-none text-4xl">01</div>
+                  <div className="p-2.5 bg-red-50 text-primary rounded-lg w-fit">
+                    <ClipboardSignature className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-950">1. Tulis Laporan</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Isi formulir pengaduan (Umum, WBS, atau ASN) secara detail serta lampirkan file bukti pendukung.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between relative hover:translate-y-[-4px] transition-transform duration-300">
+                <div className="space-y-3">
+                  <div className="absolute top-4 right-4 text-xs font-black text-primary/10 select-none text-4xl">02</div>
+                  <div className="p-2.5 bg-red-50 text-primary rounded-lg w-fit">
+                    <KeyRound className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-950">2. Simpan Kode & Token</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Setelah dikirim, simpan Kode Laporan dan Token Pelacakan unik Anda secara rahasia untuk memantau status.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between relative hover:translate-y-[-4px] transition-transform duration-300">
+                <div className="space-y-3">
+                  <div className="absolute top-4 right-4 text-xs font-black text-primary/10 select-none text-4xl">03</div>
+                  <div className="p-2.5 bg-red-50 text-primary rounded-lg w-fit">
+                    <MessagesSquare className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-950">3. Diskusi & Pantau</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Pantau alur verifikasi petugas Inspektorat dan diskusikan pengaduan Anda via chat dua arah secara anonim.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between relative hover:translate-y-[-4px] transition-transform duration-300">
+                <div className="space-y-3">
+                  <div className="absolute top-4 right-4 text-xs font-black text-primary/10 select-none text-4xl">04</div>
+                  <div className="p-2.5 bg-red-50 text-primary rounded-lg w-fit">
+                    <CheckSquare className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-950">4. Selesai & Unduh BAP</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Laporan selesai ditindaklanjuti secara objektif dan Anda dapat mengunduh Berita Acara Pemeriksaan (BAP) resmi.
+                  </p>
+                </div>
               </div>
             </div>
           </div>

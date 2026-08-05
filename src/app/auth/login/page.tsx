@@ -29,20 +29,46 @@ export default function LoginPage() {
                 const { getPublicSettings } = await import("@/lib/actions/admin-detail");
                 const settings = await getPublicSettings();
                 setRecaptchaConfig(settings);
-
-                if (settings.is_recaptcha_active && settings.recaptcha_site_key) {
-                    const script = document.createElement("script");
-                    script.src = "https://www.google.com/recaptcha/api.js";
-                    script.async = true;
-                    script.defer = true;
-                    document.body.appendChild(script);
-                }
             } catch (error) {
                 console.error("Gagal memuat konfigurasi login:", error);
             }
         };
         fetchSettings();
     }, []);
+
+    useEffect(() => {
+        if (recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key) {
+            const renderRecaptcha = () => {
+                const container = document.getElementById("recaptcha-container");
+                if (container && (window as any).grecaptcha && container.innerHTML === "") {
+                    try {
+                        (window as any).grecaptcha.render("recaptcha-container", {
+                            sitekey: recaptchaConfig.recaptcha_site_key,
+                        });
+                    } catch (e) {
+                        console.warn("reCAPTCHA render error:", e);
+                    }
+                }
+            };
+
+            if ((window as any).grecaptcha) {
+                setTimeout(renderRecaptcha, 150);
+            } else {
+                (window as any).onRecaptchaLoad = () => {
+                    renderRecaptcha();
+                };
+                const scriptId = "recaptcha-script";
+                if (!document.getElementById(scriptId)) {
+                    const script = document.createElement("script");
+                    script.id = scriptId;
+                    script.src = "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit";
+                    script.async = true;
+                    script.defer = true;
+                    document.body.appendChild(script);
+                }
+            }
+        }
+    }, [recaptchaConfig]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -141,10 +167,7 @@ export default function LoginPage() {
                                     </div>
                                     {recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key && (
                                         <div className="flex justify-center p-3 bg-slate-50 border-b">
-                                            <div 
-                                                className="g-recaptcha" 
-                                                data-sitekey={recaptchaConfig.recaptcha_site_key}
-                                            ></div>
+                                            <div id="recaptcha-container"></div>
                                         </div>
                                     )}
                                     <Button
