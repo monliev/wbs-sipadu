@@ -25,7 +25,6 @@ export default function AdminLayout({
         { label: "Manajemen User", href: "/admin/users", icon: Users, roles: ["pimpinan", "petugas"] },
         { label: "Profil Saya", href: "/admin/profil", icon: User, roles: ["petugas", "asn", "pimpinan"] },
         { label: "Pengaturan Sistem", href: "/admin/pengaturan", icon: Settings, roles: ["pimpinan"] },
-        { label: "Info Keamanan & Sistem", href: "/admin/keamanan", icon: Shield, roles: ["petugas", "asn", "pimpinan"] },
     ].filter(item => item.roles.includes(role || ""));
 
     return (
