@@ -23,8 +23,9 @@ export default function ProfilForm({ user }: { user: any }) {
             return;
         }
 
-        if (newPassword.length < 6) {
-            toast.error("Kata sandi baru minimal harus berukuran 6 karakter.");
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
+        if (!passwordRegex.test(newPassword)) {
+            toast.error("Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 tanda baca.");
             return;
         }
 
@@ -111,7 +112,7 @@ export default function ProfilForm({ user }: { user: any }) {
                             <Input
                                 id="new-password"
                                 type="password"
-                                placeholder="Masukkan kata sandi baru (min. 6 karakter)"
+                                placeholder="Min. 8 karakter (huruf besar, kecil, angka, tanda baca)"
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
                                 disabled={isSaving}

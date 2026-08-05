@@ -120,6 +120,13 @@ export default function UserManagement() {
 
     const handleCreateUser = async (e: React.FormEvent) => {
         e.preventDefault();
+        
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
+        if (!passwordRegex.test(formData.password)) {
+            toast.error("Kata sandi minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 tanda baca.");
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             const payload: any = { ...formData };
@@ -156,6 +163,13 @@ export default function UserManagement() {
     const handleResetPassword = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedUser) return;
+
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
+        if (!passwordRegex.test(newPassword)) {
+            toast.error("Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 tanda baca.");
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             const res = await resetUserPassword(selectedUser.id, newPassword);
@@ -403,7 +417,7 @@ export default function UserManagement() {
                         </div>
                         <div className="space-y-2">
                             <label className="text-sm font-semibold">Password Awal</label>
-                            <Input type="password" required value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} placeholder="Minimum 6 karakter..." minLength={6} />
+                            <Input type="password" required value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} placeholder="Min. 8 karakter (huruf besar, kecil, angka, tanda baca)" minLength={8} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Batal</Button>
@@ -426,7 +440,7 @@ export default function UserManagement() {
                     <form onSubmit={handleResetPassword} className="space-y-4">
                         <div className="space-y-2">
                             <label className="text-sm font-semibold">Password Baru</label>
-                            <Input type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Masukkan password baru..." minLength={6} />
+                            <Input type="password" required value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Min. 8 karakter (huruf besar, kecil, angka, tanda baca)" minLength={8} />
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setIsResetOpen(false)}>Batal</Button>

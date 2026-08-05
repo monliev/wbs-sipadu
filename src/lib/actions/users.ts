@@ -121,9 +121,9 @@ export async function createUser(data: any) {
         }
 
         // Validasi kebijakan password
-        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
         if (!passwordRegex.test(data.password)) {
-            return { success: false, error: "Kata sandi minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, dan 1 angka." };
+            return { success: false, error: "Kata sandi minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 tanda baca." };
         }
 
         const hashedPassword = await hash(data.password, 10);
@@ -152,9 +152,9 @@ export async function resetUserPassword(id: string, newPassword: string) {
     try {
         await requireAdmin();
         
-        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
         if (!passwordRegex.test(newPassword)) {
-            return { success: false, error: "Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, dan 1 angka." };
+            return { success: false, error: "Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 tanda baca." };
         }
 
         const hashedPassword = await hash(newPassword, 10);
@@ -194,9 +194,9 @@ export async function changeOwnPassword(oldPassword: string, newPassword: string
         }
 
         // Validasi kebijakan password
-        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
         if (!passwordRegex.test(newPassword)) {
-            return { success: false, error: "Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, dan 1 angka." };
+            return { success: false, error: "Kata sandi baru minimal 8 karakter, serta wajib mengandung minimal 1 huruf besar, 1 huruf kecil, 1 angka, dan 1 tanda baca." };
         }
 
         const hashedNewPassword = await bcrypt.hash(newPassword, 10);
