@@ -36,47 +36,37 @@ export default function LoginPage() {
         fetchSettings();
     }, []);
 
-    const recaptchaRef = (el: HTMLDivElement | null) => {
-        if (el && el.innerHTML === "" && (window as any).grecaptcha && recaptchaConfig.recaptcha_site_key) {
-            try {
-                (window as any).grecaptcha.render(el, {
-                    sitekey: recaptchaConfig.recaptcha_site_key,
-                });
-            } catch (e) {
-                console.warn("reCAPTCHA ref render error:", e);
-            }
-        }
-    };
-
     useEffect(() => {
         if (recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key) {
-            const renderRecaptcha = () => {
-                const el = document.getElementById("recaptcha-container");
-                if (el && el.innerHTML === "" && (window as any).grecaptcha) {
-                    try {
-                        (window as any).grecaptcha.render(el, {
-                            sitekey: recaptchaConfig.recaptcha_site_key,
-                        });
-                    } catch (e) {
-                        console.warn("reCAPTCHA onload render error:", e);
+            // Pastikan script Google reCAPTCHA sudah terpasang
+            const scriptId = "recaptcha-script";
+            if (!document.getElementById(scriptId)) {
+                const script = document.createElement("script");
+                script.id = scriptId;
+                script.src = "https://www.google.com/recaptcha/api.js?render=explicit";
+                script.async = true;
+                script.defer = true;
+                document.body.appendChild(script);
+            }
+
+            // Interval untuk me-render saat library grecaptcha siap dan container ter-mount
+            const interval = setInterval(() => {
+                if ((window as any).grecaptcha && (window as any).grecaptcha.render) {
+                    const container = document.getElementById("recaptcha-container");
+                    if (container && container.innerHTML === "") {
+                        try {
+                            (window as any).grecaptcha.render("recaptcha-container", {
+                                sitekey: recaptchaConfig.recaptcha_site_key,
+                            });
+                            clearInterval(interval);
+                        } catch (e) {
+                            console.warn("reCAPTCHA render interval error:", e);
+                        }
                     }
                 }
-            };
+            }, 300);
 
-            if (!(window as any).grecaptcha) {
-                (window as any).onRecaptchaLoad = () => {
-                    renderRecaptcha();
-                };
-                const scriptId = "recaptcha-script";
-                if (!document.getElementById(scriptId)) {
-                    const script = document.createElement("script");
-                    script.id = scriptId;
-                    script.src = "https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit";
-                    script.async = true;
-                    script.defer = true;
-                    document.body.appendChild(script);
-                }
-            }
+            return () => clearInterval(interval);
         }
     }, [recaptchaConfig]);
 
@@ -177,7 +167,7 @@ export default function LoginPage() {
                                     </div>
                                     {recaptchaConfig.is_recaptcha_active && recaptchaConfig.recaptcha_site_key && (
                                         <div className="flex justify-center p-3 bg-slate-50 border-b">
-                                            <div id="recaptcha-container" ref={recaptchaRef}></div>
+                                            <div id="recaptcha-container"></div>
                                         </div>
                                     )}
                                     <Button
