@@ -44,8 +44,23 @@ export async function requirePimpinan() {
 export function generateTrackingToken(kode: string, noHp: string): string {
     const crypto = require("crypto");
     const secret = process.env.NEXTAUTH_SECRET || "default-sipadu-secret-key-321";
-    // Normalisasi nomor HP agar karakter spasi / tanda tambah tidak membedakan hasil hash
-    const cleanNoHp = noHp.replace(/\D/g, "");
+    
+    // Jika input noHp masih dalam bentuk terenkripsi (format iv:ciphertext), dekrip terlebih dahulu
+    let rawNoHp = noHp;
+    if (noHp.includes(":")) {
+        const { decrypt } = require("./crypto");
+        try {
+            rawNoHp = decrypt(noHp);
+        } catch (err) {
+            console.error("Gagal mendekripsi noHp untuk token:", err);
+        }
+    }
+
+    // Normalisasi nomor HP agar selalu seragam (berawalan 62)
+    let cleanNoHp = rawNoHp.replace(/\D/g, "");
+    if (cleanNoHp.startsWith("0")) {
+        cleanNoHp = "62" + cleanNoHp.substring(1);
+    }
     
     return crypto
         .createHmac("sha256", secret)

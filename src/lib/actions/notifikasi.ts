@@ -71,8 +71,8 @@ export async function notifyNewReport(laporan: any) {
     
     const token = generateTrackingToken(laporan.kode, decryptedNoHp);
     const trackingLink = `${baseUrl}/laporan/cek?kode=${laporan.kode}&token=${token}`;
-
-    const msg = `Halo ${laporan.nama_pelapor},\n\nLaporan Anda dengan kode *${laporan.kode}* telah kami terima.\n\nJudul: ${laporan.judul}\nStatus: Menunggu Verifikasi\n\nAnda dapat mengecek progres secara berkala melalui tautan pelacakan langsung berikut:\n${trackingLink}\n\nTerima kasih.`;
+    const sapaan = laporan.is_anonim || !laporan.nama_pelapor ? "Pelapor" : laporan.nama_pelapor;
+    const msg = `Halo ${sapaan},\n\nLaporan Anda dengan kode *${laporan.kode}* telah kami terima.\n\nJudul: ${laporan.judul}\nStatus: Menunggu Verifikasi\n\nAnda dapat mengecek progres secara berkala melalui tautan pelacakan langsung berikut:\n${trackingLink}\n\nTerima kasih.`;
 
     // Save to DB log
     const log = await prisma.notifikasi.create({

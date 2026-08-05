@@ -257,6 +257,13 @@ export async function deleteLaporan(laporanId: string, confirmationKode: string,
 
     if (isHardDeleteMode) {
         console.log(`[AUDIT HARD DELETE] Kode: ${laporan.kode}, ID: ${laporanId}, Alasan: ${alasan}`);
+        
+        // Ambil data lampiran sebelum dihapus dari DB untuk menghapus file fisik di disk
+        const lampirans = await prisma.lampiran.findMany({
+            where: { laporan_id: laporanId },
+            select: { url_storage: true }
+        });
+
         await prisma.$transaction(async (tx) => {
             await tx.lampiran.deleteMany({ where: { laporan_id: laporanId } });
             await tx.pesan.deleteMany({ where: { laporan_id: laporanId } });
@@ -264,6 +271,23 @@ export async function deleteLaporan(laporanId: string, confirmationKode: string,
             await tx.notifikasi.deleteMany({ where: { laporan_id: laporanId } });
             await tx.laporan.delete({ where: { id: laporanId } });
         });
+
+        // Hapus file fisik dari disk
+        const fs = require("fs");
+        const path = require("path");
+        for (const lampiran of lampirans) {
+            const filename = lampiran.url_storage.split("/").pop();
+            if (filename) {
+                const filePath = path.join(process.cwd(), "uploads", filename);
+                try {
+                    if (fs.existsSync(filePath)) {
+                        fs.unlinkSync(filePath);
+                    }
+                } catch (err) {
+                    console.error("Gagal menghapus file fisik lampiran:", filePath, err);
+                }
+            }
+        }
     } else {
         console.log(`[AUDIT SOFT DELETE / ARSIP] Kode: ${laporan.kode}, ID: ${laporanId}, Alasan: ${alasan}`);
         await prisma.laporan.update({

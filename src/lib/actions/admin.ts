@@ -25,14 +25,13 @@ export async function getAdminStats() {
     };
 }
 
-export async function getAllLaporan(filter?: any, showDeleted: boolean = false) {
+export async function getAllLaporan(showDeleted: boolean = false) {
     const session = await requireAdmin();
     const role = (session.user as any).role;
     const opdId = (session.user as any).opd_id;
 
     let finalFilter: any = {
-        is_deleted: showDeleted,
-        ...(filter || {})
+        is_deleted: showDeleted
     };
 
     if (role === "asn") {
@@ -40,10 +39,7 @@ export async function getAllLaporan(filter?: any, showDeleted: boolean = false) 
             // ASN with no assigned OPD sees nothing
             return [];
         }
-        finalFilter = {
-            ...finalFilter,
-            opd_id: opdId
-        };
+        finalFilter.opd_id = opdId;
     }
 
     return await prisma.laporan.findMany({

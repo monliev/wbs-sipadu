@@ -22,6 +22,7 @@ export default function AdminLayout({
         { label: "Dashboard", href: "/admin", icon: BarChart3, roles: ["petugas", "asn", "pimpinan"] },
         { label: "Dashboard Pimpinan", href: "/admin/pimpinan", icon: PieChart, roles: ["pimpinan"] },
         { label: "Kelola Laporan", href: "/admin/laporan", icon: FileText, roles: ["petugas", "asn", "pimpinan"] },
+        { label: "Log Notifikasi WA", href: "/admin/notifikasi", icon: Bell, roles: ["petugas", "pimpinan"] },
         { label: "Manajemen User", href: "/admin/users", icon: Users, roles: ["pimpinan", "petugas"] },
         { label: "Profil Saya", href: "/admin/profil", icon: User, roles: ["petugas", "asn", "pimpinan"] },
         { label: "Pengaturan Sistem", href: "/admin/pengaturan", icon: Settings, roles: ["pimpinan"] },

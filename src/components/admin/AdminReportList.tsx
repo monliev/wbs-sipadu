@@ -27,7 +27,7 @@ export default function AdminReportList() {
 
     const loadData = (showDeleted: boolean) => {
         setIsLoading(true);
-        getAllLaporan(undefined, showDeleted).then((data) => {
+        getAllLaporan(showDeleted).then((data) => {
             setLaporan(data);
             setFilteredLaporan(data);
             setIsLoading(false);

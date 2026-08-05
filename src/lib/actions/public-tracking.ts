@@ -109,7 +109,7 @@ export async function getPublicReportDetail(kode: string, token: string) {
 
 export async function sendPublicMessage(laporanId: string, text: string, fileUrl?: string, fileName?: string) {
     const validated = messageSchema.parse({ laporanId, text });
-    await checkRateLimit(`msg-${laporanId}`, 5000); // 5s cooldown per report thread
+    await checkRateLimit("public-chat-global", 3000); // Cooldown 3 detik secara global per IP untuk mencegah spamming chat
 
     const message = await prisma.pesan.create({
         data: {
