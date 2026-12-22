@@ -256,8 +256,14 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                     "Catatan / Arahan:\n\n\n\n"
                 ]],
                 theme: "grid",
-                headStyles: { fillColor: [185, 28, 28], fontSize: 8.5 },
-                styles: { fontSize: 8.5, cellPadding: 3, minCellHeight: 34 },
+                headStyles: {
+                    fillColor: [255, 255, 255],
+                    textColor: [15, 23, 42],
+                    lineColor: [100, 116, 139],
+                    lineWidth: 0.25,
+                    fontSize: 8.5,
+                },
+                styles: { fontSize: 8.5, cellPadding: 3, minCellHeight: 34, lineColor: [148, 163, 184], lineWidth: 0.2 },
             });
 
             currentY = (doc.lastAutoTable?.finalY || currentY + 40) + 12;
@@ -269,6 +275,84 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
 
             doc.text("(______________________________)", 45, currentY + 22, { align: "center" });
             doc.text("(______________________________)", 160, currentY + 22, { align: "center" });
+
+            // Sertakan lampiran gambar (JPG/PNG) pada halaman tambahan
+            const imageAttachments = (report.lampiran || []).filter((file: any) =>
+                file.mime_type === "image/jpeg" || file.mime_type === "image/png" || /\.(jpe?g|png)$/i.test(file.nama_file || "")
+            );
+            const pdfAttachments = (report.lampiran || []).filter((file: any) =>
+                file.mime_type === "application/pdf" || /\.pdf$/i.test(file.nama_file || "")
+            );
+
+            for (let i = 0; i < imageAttachments.length; i++) {
+                const file = imageAttachments[i];
+                try {
+                    const res = await fetch(file.url_storage);
+                    if (!res.ok) continue;
+                    const blob = await res.blob();
+                    const dataUrl = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result));
+                        reader.onerror = () => reject(new Error("Gagal membaca gambar"));
+                        reader.readAsDataURL(blob);
+                    });
+
+                    const dims = await new Promise<{ w: number; h: number }>((resolve, reject) => {
+                        const img = new Image();
+                        img.onload = () => resolve({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 });
+                        img.onerror = () => reject(new Error("Gagal memuat dimensi gambar"));
+                        img.src = dataUrl;
+                    });
+
+                    doc.addPage();
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(10);
+                    doc.text(`LAMPIRAN BUKTI ${i + 1}: ${file.nama_file || "Gambar"}`, 15, 16);
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(8);
+                    doc.text(`Kode Laporan: ${report.kode}  |  Ukuran: ${((file.ukuran_bytes || 0) / 1024).toFixed(1)} KB`, 15, 22);
+
+                    const maxW = 180;
+                    const maxH = 245;
+                    const ratio = Math.min(maxW / dims.w, maxH / dims.h);
+                    const renderW = dims.w * ratio;
+                    const renderH = dims.h * ratio;
+                    const offsetX = 15 + (maxW - renderW) / 2;
+                    const imgFormat = file.mime_type === "image/png" || /\.png$/i.test(file.nama_file || "") ? "PNG" : "JPEG";
+
+                    doc.addImage(dataUrl, imgFormat, offsetX, 28, renderW, renderH);
+                } catch (imgErr) {
+                    console.error("Gagal menyematkan lampiran gambar:", file.nama_file, imgErr);
+                }
+            }
+
+            if (pdfAttachments.length > 0) {
+                doc.addPage();
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(10);
+                doc.text("DAFTAR LAMPIRAN DOKUMEN PDF (TERPISAH)", 15, 16);
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(8.5);
+                doc.text(
+                    "Lampiran berformat PDF tidak digabung otomatis ke dalam halaman cetak ini. Silakan unduh dan lampirkan secara fisik dari panel SIPADU:",
+                    15,
+                    23,
+                    { maxWidth: 180 }
+                );
+                autoTable(doc, {
+                    startY: 32,
+                    head: [["NO", "NAMA FILE PDF", "UKURAN"]],
+                    body: pdfAttachments.map((file: any, idx: number) => [
+                        idx + 1,
+                        file.nama_file || "-",
+                        `${((file.ukuran_bytes || 0) / 1024).toFixed(1)} KB`,
+                    ]),
+                    theme: "grid",
+                    headStyles: { fillColor: [248, 250, 252], textColor: [15, 23, 42], lineColor: [148, 163, 184], lineWidth: 0.2, fontSize: 8.5 },
+                    styles: { fontSize: 8.5, cellPadding: 2.5 },
+                    columnStyles: { 0: { cellWidth: 14, halign: "center" } },
+                });
+            }
 
             doc.save(`Disposisi_${report.kode}.pdf`);
             toast.success("PDF Lembar Penerusan ke Pimpinan berhasil diunduh.");
