@@ -8,7 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, User, FileText, Send, Image as ImageIcon, ChevronRight, Paperclip, X, Trash2, Printer } from "lucide-react";
+import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, User, FileText, Send, Image as ImageIcon, ChevronRight, Paperclip, X, Trash2, Printer, Loader2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { updateReportStatus, sendAdminMessage, getAssignableStaf, assignReportPetugas, deleteLaporan } from "@/lib/actions/admin-detail";
@@ -115,6 +116,11 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
     const [deleteReason, setDeleteReason] = useState("");
     const [isDeleting, setIsDeleting] = useState(false);
 
+    // PDF Export Progress State (mencegah multiple click/download)
+    const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+    const [pdfProgress, setPdfProgress] = useState(0);
+    const [pdfStage, setPdfStage] = useState("");
+
     const handleDeleteReport = async () => {
         if (confirmKodeInput.trim() !== report.kode) {
             toast.error("Kode konfirmasi tidak cocok dengan kode laporan.");
@@ -165,9 +171,14 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
     };
 
     const handlePrintForAtasan = async () => {
+        if (isGeneratingPdf) return;
+        setIsGeneratingPdf(true);
+        setPdfProgress(5);
+        setPdfStage("Menyiapkan lembar disposisi...");
         try {
             const { default: jsPDF } = await import("jspdf");
             const { default: autoTable } = await import("jspdf-autotable");
+            setPdfProgress(15);
 
             const doc = new jsPDF() as any;
 
@@ -319,6 +330,8 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
 
             for (let i = 0; i < imageAttachments.length; i++) {
                 const file = imageAttachments[i];
+                setPdfStage(`Menyematkan gambar ${i + 1}/${imageAttachments.length}: ${file.nama_file || "Gambar"}`);
+                setPdfProgress(25 + Math.round(((i + 0.5) / Math.max(1, imageAttachments.length + pdfAttachments.length)) * 50));
                 try {
                     const res = await fetch(file.url_storage);
                     if (!res.ok) continue;
@@ -360,6 +373,8 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             }
 
             // Final pass via pdf-lib: gabungkan lampiran PDF + tambahkan watermark & keterangan di setiap halaman
+            setPdfStage("Memuat modul penggabung PDF...");
+            setPdfProgress(75);
             const { PDFDocument, StandardFonts, rgb, degrees } = await import("pdf-lib");
             const basePdfBytes = doc.output("arraybuffer");
             const mergedPdf = await PDFDocument.load(basePdfBytes);
@@ -367,7 +382,10 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             if (pdfAttachments.length > 0) {
                 const failedPdfs: any[] = [];
 
-                for (const file of pdfAttachments) {
+                for (let i = 0; i < pdfAttachments.length; i++) {
+                    const file = pdfAttachments[i];
+                    setPdfStage(`Menggabungkan PDF ${i + 1}/${pdfAttachments.length}: ${file.nama_file || "Dokumen"}`);
+                    setPdfProgress(75 + Math.round(((i + 0.5) / pdfAttachments.length) * 15));
                     try {
                         const res = await fetch(file.url_storage);
                         if (!res.ok) {
@@ -421,6 +439,8 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             }
 
             // Tambahkan watermark diagonal halus & keterangan lampiran di setiap halaman
+            setPdfStage("Menambahkan watermark dan nomor halaman...");
+            setPdfProgress(92);
             const fontBold = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
             const fontRegular = await mergedPdf.embedFont(StandardFonts.Helvetica);
             const allPages = mergedPdf.getPages();
@@ -466,6 +486,8 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 });
             });
 
+            setPdfStage("Menyiapkan unduhan PDF...");
+            setPdfProgress(98);
             const mergedBytes = await mergedPdf.save();
             const blob = new Blob([new Uint8Array(mergedBytes)], { type: "application/pdf" });
             const url = URL.createObjectURL(blob);
@@ -476,10 +498,15 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             a.click();
             a.remove();
             URL.revokeObjectURL(url);
+            setPdfProgress(100);
             toast.success("PDF Lembar Penerusan ke Pimpinan berhasil diunduh.");
         } catch (err) {
             console.error(err);
             toast.error("Gagal membuat PDF untuk atasan.");
+        } finally {
+            setIsGeneratingPdf(false);
+            setPdfProgress(0);
+            setPdfStage("");
         }
     };
 
@@ -684,9 +711,18 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                                 variant="outline"
                                 size="sm"
                                 onClick={handlePrintForAtasan}
+                                disabled={isGeneratingPdf}
                                 className="h-8 text-xs font-semibold gap-1.5 w-fit"
                             >
-                                <Printer className="h-3.5 w-3.5" /> Cetak untuk Atasan (PDF)
+                                {isGeneratingPdf ? (
+                                    <>
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Menyiapkan PDF...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Printer className="h-3.5 w-3.5" /> Cetak untuk Atasan (PDF)
+                                    </>
+                                )}
                             </Button>
                         </div>
                     </CardHeader>
@@ -1034,6 +1070,31 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                     </Card>
                 )}
             </div>
+
+            {/* Dialog Progres Pembuatan PDF */}
+            <Dialog open={isGeneratingPdf} onOpenChange={() => {}}>
+                <DialogContent className="sm:max-w-md" showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-slate-900">
+                            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                            Menyiapkan PDF Disposisi
+                        </DialogTitle>
+                        <DialogDescription>
+                            Mohon tunggu, sistem sedang menyusun dokumen dan menggabungkan seluruh lampiran.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3 py-2">
+                        <Progress value={pdfProgress} className="h-2.5" />
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="text-slate-600 truncate">{pdfStage || "Memproses..."}</span>
+                            <span className="font-mono font-bold text-slate-900 shrink-0">{pdfProgress}%</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                            Jangan menutup halaman atau mengklik tombol unduh berulang kali selama proses berlangsung.
+                        </p>
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {/* Dialog Konfirmasi Hapus Laporan */}
             <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
