@@ -359,11 +359,12 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 }
             }
 
-            // Jika ada lampiran PDF, gabungkan langsung seluruh halamannya ke dalam file cetak
+            // Final pass via pdf-lib: gabungkan lampiran PDF + tambahkan watermark & keterangan di setiap halaman
+            const { PDFDocument, StandardFonts, rgb, degrees } = await import("pdf-lib");
+            const basePdfBytes = doc.output("arraybuffer");
+            const mergedPdf = await PDFDocument.load(basePdfBytes);
+
             if (pdfAttachments.length > 0) {
-                const { PDFDocument } = await import("pdf-lib");
-                const basePdfBytes = doc.output("arraybuffer");
-                const mergedPdf = await PDFDocument.load(basePdfBytes);
                 const failedPdfs: any[] = [];
 
                 for (const file of pdfAttachments) {
@@ -417,20 +418,64 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                         mergedPdf.addPage(page);
                     }
                 }
-
-                const mergedBytes = await mergedPdf.save();
-                const blob = new Blob([new Uint8Array(mergedBytes)], { type: "application/pdf" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `Disposisi_${report.kode}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                URL.revokeObjectURL(url);
-            } else {
-                doc.save(`Disposisi_${report.kode}.pdf`);
             }
+
+            // Tambahkan watermark diagonal halus & keterangan lampiran di setiap halaman
+            const fontBold = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
+            const fontRegular = await mergedPdf.embedFont(StandardFonts.Helvetica);
+            const allPages = mergedPdf.getPages();
+            const totalPages = allPages.length;
+            const watermarkText = `RAHASIA - LAMPIRAN PENGADUAN ${report.kode}`;
+            const captionText = `Lampiran Pengaduan ${report.kode} | Inspektorat Kab. Trenggalek (Dokumen Internal)`;
+
+            allPages.forEach((page, index) => {
+                const { width, height } = page.getSize();
+                const wmSize = Math.min(28, Math.max(16, width * 0.042));
+                const wmWidth = fontBold.widthOfTextAtSize(watermarkText, wmSize);
+
+                // Diagonal watermark di tengah halaman (opacity halus agar isi tetap jelas terbaca)
+                page.drawText(watermarkText, {
+                    x: width / 2 - (wmWidth * Math.cos((35 * Math.PI) / 180)) / 2,
+                    y: height / 2 - (wmWidth * Math.sin((35 * Math.PI) / 180)) / 2,
+                    size: wmSize,
+                    font: fontBold,
+                    color: rgb(0.45, 0.48, 0.52),
+                    opacity: 0.12,
+                    rotate: degrees(35),
+                });
+
+                // Keterangan di header atas & nomor halaman di footer bawah
+                page.drawText(captionText, {
+                    x: 24,
+                    y: height - 16,
+                    size: 7.5,
+                    font: fontRegular,
+                    color: rgb(0.35, 0.38, 0.42),
+                    opacity: 0.85,
+                });
+
+                const pageLabel = `Hal. ${index + 1} / ${totalPages}`;
+                const labelW = fontRegular.widthOfTextAtSize(pageLabel, 7.5);
+                page.drawText(pageLabel, {
+                    x: width - labelW - 24,
+                    y: 12,
+                    size: 7.5,
+                    font: fontRegular,
+                    color: rgb(0.35, 0.38, 0.42),
+                    opacity: 0.85,
+                });
+            });
+
+            const mergedBytes = await mergedPdf.save();
+            const blob = new Blob([new Uint8Array(mergedBytes)], { type: "application/pdf" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `Disposisi_${report.kode}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
             toast.success("PDF Lembar Penerusan ke Pimpinan berhasil diunduh.");
         } catch (err) {
             console.error(err);
