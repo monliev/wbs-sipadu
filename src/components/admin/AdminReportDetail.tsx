@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, User, FileText, Send, Image as ImageIcon, ChevronRight, Paperclip, X, Trash2 } from "lucide-react";
+import { Shield, Clock, CheckCircle2, AlertCircle, MessageSquare, User, FileText, Send, Image as ImageIcon, ChevronRight, Paperclip, X, Trash2, Printer } from "lucide-react";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { updateReportStatus, sendAdminMessage, getAssignableStaf, assignReportPetugas, deleteLaporan } from "@/lib/actions/admin-detail";
@@ -128,6 +128,153 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             toast.error("Gagal menugaskan petugas.");
         } finally {
             setIsAssigning(false);
+        }
+    };
+
+    const handlePrintForAtasan = async () => {
+        try {
+            const { default: jsPDF } = await import("jspdf");
+            const { default: autoTable } = await import("jspdf-autotable");
+
+            const doc = new jsPDF() as any;
+
+            // Kop Surat Resmi
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14);
+            doc.text("INSPEKTORAT KABUPATEN TRENGGALEK", 105, 16, { align: "center" });
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "normal");
+            doc.text("Sistem Informasi Pengaduan & Whistleblowing Terpadu (SIPADU)", 105, 22, { align: "center" });
+            doc.setLineWidth(0.6);
+            doc.line(15, 26, 195, 26);
+
+            // Judul Dokumen
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(11);
+            doc.text("LEMBAR PENERUSAN LAPORAN PENGADUAN KE PIMPINAN", 105, 34, { align: "center" });
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(8);
+            doc.text("Dokumen Rahasia - Hanya untuk kepentingan disposisi dan tindak lanjut internal", 105, 39, { align: "center" });
+            doc.setFont("helvetica", "normal");
+            doc.text(`Dicetak pada: ${format(new Date(), "dd MMMM yyyy HH:mm", { locale: idLocale })}`, 15, 46);
+
+            const instansiText = report.opd_spesifik
+                ? `${report.opd?.nama || "-"} (Spesifik: ${report.opd_spesifik})`
+                : report.opd?.nama || "-";
+
+            // Identitas pelapor disembunyikan pada cetakan fisik demi keamanan WBS
+            const identitasPelapor = report.is_anonim
+                ? "ANONIM (Identitas & kontak dilindungi pada dokumen cetak)"
+                : `${report.nama_pelapor || "-"} (Kontak: ${report.no_hp_pelapor || "-"})`;
+
+            autoTable(doc, {
+                startY: 49,
+                head: [["INFORMASI LAPORAN", "DETAIL"]],
+                body: [
+                    ["Kode Laporan", report.kode || "-"],
+                    ["Status Saat Ini", String(report.status || "-").toUpperCase()],
+                    ["Kategori / Jenis", String(report.jenis || "-").toUpperCase()],
+                    ["Judul Laporan", report.judul || "-"],
+                    ["Instansi Terkait", instansiText],
+                    ["Tanggal Kejadian", report.tanggal_kejadian ? format(new Date(report.tanggal_kejadian), "dd MMMM yyyy", { locale: idLocale }) : "-"],
+                    ["Tanggal Masuk", format(new Date(report.created_at), "dd MMMM yyyy HH:mm", { locale: idLocale })],
+                    ["Batas SLA", format(new Date(report.sla_deadline), "dd MMMM yyyy", { locale: idLocale })],
+                    ["Petugas Ditugaskan", report.petugas?.nama || "Belum ditugaskan"],
+                    ["Pelapor", identitasPelapor],
+                ],
+                theme: "grid",
+                headStyles: { fillColor: [30, 41, 59], fontSize: 8.5 },
+                styles: { fontSize: 8.5, cellPadding: 2.5 },
+                columnStyles: {
+                    0: { cellWidth: 48, fontStyle: "bold", fillColor: [248, 250, 252] },
+                    1: { cellWidth: 132 },
+                },
+            });
+
+            let currentY = (doc.lastAutoTable?.finalY || 120) + 6;
+
+            // Uraian Lengkap
+            autoTable(doc, {
+                startY: currentY,
+                head: [["URAIAN PENGADUAN"]],
+                body: [[report.uraian || "-"]],
+                theme: "grid",
+                headStyles: { fillColor: [30, 41, 59], fontSize: 8.5 },
+                styles: { fontSize: 8.5, cellPadding: 3 },
+            });
+
+            currentY = (doc.lastAutoTable?.finalY || currentY + 20) + 6;
+
+            // Daftar Lampiran (tanpa URL akses agar aman saat dicetak)
+            if (report.lampiran?.length > 0) {
+                autoTable(doc, {
+                    startY: currentY,
+                    head: [["NO", "NAMA LAMPIRAN BUKTI", "TIPE", "UKURAN"]],
+                    body: report.lampiran.map((file: any, idx: number) => [
+                        idx + 1,
+                        file.nama_file || "-",
+                        file.mime_type || "-",
+                        `${((file.ukuran_bytes || 0) / 1024).toFixed(1)} KB`,
+                    ]),
+                    theme: "grid",
+                    headStyles: { fillColor: [71, 85, 105], fontSize: 8 },
+                    styles: { fontSize: 8, cellPadding: 2 },
+                    columnStyles: { 0: { cellWidth: 12, halign: "center" } },
+                });
+                currentY = (doc.lastAutoTable?.finalY || currentY + 20) + 6;
+            }
+
+            // Riwayat Status & Penanganan
+            if (report.riwayat?.length > 0) {
+                autoTable(doc, {
+                    startY: currentY,
+                    head: [["WAKTU", "PERUBAHAN STATUS", "CATATAN", "OLEH"]],
+                    body: report.riwayat.map((item: any) => [
+                        format(new Date(item.created_at), "dd/MM/yyyy HH:mm"),
+                        `${item.status_lama} -> ${item.status_baru}`,
+                        item.catatan || "-",
+                        item.user?.nama || "-",
+                    ]),
+                    theme: "grid",
+                    headStyles: { fillColor: [71, 85, 105], fontSize: 8 },
+                    styles: { fontSize: 7.5, cellPadding: 2 },
+                });
+                currentY = (doc.lastAutoTable?.finalY || currentY + 20) + 8;
+            }
+
+            // Pastikan ruang cukup untuk kolom Disposisi & Tanda Tangan
+            if (currentY > 225) {
+                doc.addPage();
+                currentY = 20;
+            }
+
+            autoTable(doc, {
+                startY: currentY,
+                head: [["DISPOSISI / ARAHAN PIMPINAN (DIISI MANUAL)"]],
+                body: [[
+                    "[  ] Tindak lanjuti / Pemeriksaan    [  ] Minta klarifikasi pelapor    [  ] Koordinasi OPD    [  ] Arsip / Ditolak\n\n" +
+                    "Catatan / Arahan:\n\n\n\n"
+                ]],
+                theme: "grid",
+                headStyles: { fillColor: [185, 28, 28], fontSize: 8.5 },
+                styles: { fontSize: 8.5, cellPadding: 3, minCellHeight: 34 },
+            });
+
+            currentY = (doc.lastAutoTable?.finalY || currentY + 40) + 12;
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.text("Diajukan oleh Admin / Petugas,", 45, currentY, { align: "center" });
+            doc.text("Pimpinan / Inspektur,", 160, currentY, { align: "center" });
+
+            doc.text("(______________________________)", 45, currentY + 22, { align: "center" });
+            doc.text("(______________________________)", 160, currentY + 22, { align: "center" });
+
+            doc.save(`Disposisi_${report.kode}.pdf`);
+            toast.success("PDF Lembar Penerusan ke Pimpinan berhasil diunduh.");
+        } catch (err) {
+            console.error(err);
+            toast.error("Gagal membuat PDF untuk atasan.");
         }
     };
 
@@ -318,9 +465,20 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                             </div>
                             <CardTitle className="text-xl sm:text-2xl leading-snug">{report.judul}</CardTitle>
                         </div>
-                        <div className="sm:text-right text-xs text-slate-500 shrink-0">
-                            <p>Dibuat: {format(new Date(report.created_at), "dd MMM yyyy HH:mm", { locale: idLocale })}</p>
-                            <p className="text-red-600 font-bold mt-1">SLA: {format(new Date(report.sla_deadline), "dd MMM yyyy", { locale: idLocale })}</p>
+                        <div className="sm:text-right text-xs text-slate-500 shrink-0 flex flex-col sm:items-end gap-2">
+                            <div>
+                                <p>Dibuat: {format(new Date(report.created_at), "dd MMM yyyy HH:mm", { locale: idLocale })}</p>
+                                <p className="text-red-600 font-bold mt-1">SLA: {format(new Date(report.sla_deadline), "dd MMM yyyy", { locale: idLocale })}</p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handlePrintForAtasan}
+                                className="h-8 text-xs font-semibold gap-1.5 w-fit"
+                            >
+                                <Printer className="h-3.5 w-3.5" /> Cetak untuk Atasan (PDF)
+                            </Button>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-5">
