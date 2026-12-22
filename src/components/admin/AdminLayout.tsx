@@ -31,6 +31,11 @@ export default function AdminLayout({
         { label: "Pengaturan Sistem", href: "/admin/pengaturan", icon: Settings, roles: ["pimpinan"] },
     ].filter(item => item.roles.includes(role || ""));
 
+    const isNavActive = (href: string) =>
+        href === "/admin"
+            ? pathname === "/admin"
+            : pathname === href || pathname.startsWith(`${href}/`);
+
     return (
         <div className="min-h-screen bg-slate-50 flex">
             {/* Mobile Drawer Overlay */}
@@ -60,7 +65,7 @@ export default function AdminLayout({
                         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
                             {menuItems.map((item) => {
                                 const Icon = item.icon;
-                                const isActive = pathname === item.href;
+                                const isActive = isNavActive(item.href);
 
                                 return (
                                     <Link
@@ -95,7 +100,7 @@ export default function AdminLayout({
                 <nav className="flex-1 p-4 space-y-2">
                     {menuItems.map((item) => {
                         const Icon = item.icon;
-                        const isActive = pathname === item.href;
+                        const isActive = isNavActive(item.href);
 
                         return (
                             <Link
@@ -126,8 +131,8 @@ export default function AdminLayout({
             </aside>
 
             {/* Main Content */}
-            <main className="flex-1 flex flex-col h-screen overflow-y-auto custom-scrollbar">
-                <header className="h-16 bg-white border-b flex items-center justify-between px-4 lg:px-8 sticky top-0 z-10 shadow-sm gap-3">
+            <main className="flex-1 flex flex-col h-screen min-w-0 overflow-y-auto custom-scrollbar">
+                <header className="min-h-16 shrink-0 bg-white border-b flex items-center justify-between px-4 lg:px-8 py-3 sticky top-0 z-10 shadow-sm gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                         <button
                             type="button"
@@ -163,7 +168,7 @@ export default function AdminLayout({
                         </button>
                     </div>
                 </header>
-                <div className="p-8">
+                <div className="p-4 sm:p-6 lg:p-8">
                     {children}
                 </div>
             </main>

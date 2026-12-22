@@ -25,10 +25,46 @@ import {
 } from "@/components/ui/dialog";
 
 
+const STATUS_NOTE_TEMPLATES: Record<string, string[]> = {
+    menunggu: [
+        "Laporan Anda telah kami terima dan masuk dalam antrean verifikasi petugas Inspektorat.",
+    ],
+    verifikasi: [
+        "Laporan Anda sedang dalam tahap verifikasi awal kelengkapan data dan bukti pendukung oleh tim Inspektorat.",
+        "Kami sedang memvalidasi kesesuaian informasi dan kewenangan instansi terkait atas laporan yang Anda sampaikan.",
+    ],
+    klarifikasi: [
+        "Mohon kesediaan Anda melengkapi bukti atau keterangan tambahan terkait waktu, lokasi, dan pihak yang terlibat melalui kolom pesan di halaman pelacakan.",
+        "Tim Inspektorat membutuhkan klarifikasi lanjutan atas laporan Anda. Silakan balas melalui fitur pesan dengan menjaga kerahasiaan data.",
+    ],
+    proses: [
+        "Laporan Anda telah memenuhi syarat dan saat ini sedang dalam tahap pemeriksaan/tindak lanjut oleh tim Inspektorat.",
+        "Tim auditor/pemeriksa telah ditugaskan untuk menindaklanjuti substansi laporan Anda sesuai ketentuan yang berlaku.",
+    ],
+    selesai: [
+        "Tindak lanjut atas laporan Anda telah selesai dilaksanakan oleh Inspektorat Kabupaten Trenggalek. Terima kasih atas partisipasi Anda.",
+        "Pemeriksaan telah selesai dan hasil tindak lanjut telah dilaporkan kepada pimpinan untuk proses administrasi lebih lanjut. Terima kasih atas kepedulian Anda.",
+    ],
+    ditolak: [
+        "Mohon maaf, laporan belum dapat ditindaklanjuti karena data dan bukti pendukung belum mencukupi. Anda dapat mengajukan laporan baru dengan informasi yang lebih lengkap.",
+        "Laporan tidak termasuk dalam lingkup kewenangan Inspektorat Kabupaten Trenggalek sehingga tidak dapat diproses lebih lanjut.",
+    ],
+};
+
 export default function AdminReportDetail({ report, currentUserId, currentUserRole }: { report: any, currentUserId: string, currentUserRole: string }) {
     const [status, setStatus] = useState(report.status);
     const [statusNotes, setStatusNotes] = useState("");
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+    const allTemplateStrings = new Set(Object.values(STATUS_NOTE_TEMPLATES).flat());
+
+    const handleStatusChange = (nextStatus: string) => {
+        setStatus(nextStatus);
+        const nextTemplates = STATUS_NOTE_TEMPLATES[nextStatus] || [];
+        if (nextTemplates.length > 0 && (!statusNotes.trim() || allTemplateStrings.has(statusNotes.trim()))) {
+            setStatusNotes(nextTemplates[0]);
+        }
+    };
     const [message, setMessage] = useState("");
     const [isSendingMessage, setIsSendingMessage] = useState(false);
     const [attachedFile, setAttachedFile] = useState<{ url: string; name: string } | null>(null);
@@ -87,6 +123,7 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             await assignReportPetugas(report.id, targetId);
             setAssignedStafId(value);
             toast.success("Petugas penanggung jawab berhasil diperbarui.");
+            router.refresh();
         } catch (error) {
             toast.error("Gagal menugaskan petugas.");
         } finally {
@@ -234,6 +271,7 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             await updateReportStatus(report.id, status, statusNotes);
             toast.success("Status laporan berhasil diperbarui");
             setStatusNotes("");
+            router.refresh();
         } catch (error) {
             toast.error("Gagal memperbarui status");
         } finally {
@@ -249,6 +287,7 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             toast.success("Pesan terkirim ke pelapor");
             setMessage("");
             setAttachedFile(null);
+            router.refresh();
         } catch (error) {
             toast.error("Gagal mengirim pesan");
         } finally {
@@ -265,27 +304,27 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
     };
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left Column: Report Info */}
             <div className="lg:col-span-2 space-y-6">
                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <div>
-                            <div className="flex items-center gap-2 mb-1">
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b">
+                        <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Badge variant="outline" className="font-mono text-primary border-primary">{report.kode}</Badge>
-                                <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${statusColors[report.status]}`}>
+                                <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${statusColors[report.status] || "bg-slate-100 text-slate-700 border-slate-200"}`}>
                                     {report.status}
                                 </div>
                             </div>
-                            <CardTitle className="text-2xl">{report.judul}</CardTitle>
+                            <CardTitle className="text-xl sm:text-2xl leading-snug">{report.judul}</CardTitle>
                         </div>
-                        <div className="text-right text-xs text-slate-500">
+                        <div className="sm:text-right text-xs text-slate-500 shrink-0">
                             <p>Dibuat: {format(new Date(report.created_at), "dd MMM yyyy HH:mm", { locale: idLocale })}</p>
-                            <p className="text-red-500 font-bold mt-1">SLA: {format(new Date(report.sla_deadline), "dd MMM yyyy", { locale: idLocale })}</p>
+                            <p className="text-red-600 font-bold mt-1">SLA: {format(new Date(report.sla_deadline), "dd MMM yyyy", { locale: idLocale })}</p>
                         </div>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="grid grid-cols-2 gap-4">
+                    <CardContent className="space-y-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="p-3 bg-slate-50 rounded-lg border">
                                 <p className="text-[10px] text-slate-500 uppercase font-bold mb-1">Instansi Terkait</p>
                                 <div className="flex flex-col">
@@ -406,9 +445,10 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                                 <Button
                                     variant="outline"
                                     size="icon"
+                                    aria-label="Lampirkan file pada pesan"
                                     onClick={() => document.getElementById("admin-chat-file")?.click()}
                                     disabled={uploading || isSendingMessage}
-                                    className="rounded-md border-slate-200"
+                                    className="rounded-md border-slate-200 shrink-0"
                                 >
                                     <Paperclip className={`h-4 w-4 ${uploading ? 'animate-spin' : ''}`} />
                                 </Button>
@@ -419,7 +459,7 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                                     onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                                     disabled={uploading}
                                 />
-                                <Button onClick={handleSendMessage} disabled={isSendingMessage || uploading || (!message && !attachedFile)}>
+                                <Button aria-label="Kirim pesan ke pelapor" className="shrink-0" onClick={handleSendMessage} disabled={isSendingMessage || uploading || (!message && !attachedFile)}>
                                     <Send className="h-4 w-4" />
                                 </Button>
                             </div>
@@ -431,16 +471,16 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
             {/* Right Column: Sidebar Actions */}
             <div className="space-y-6">
                 {currentUserRole === "pimpinan" && (
-                    <Card className="border-indigo-100 bg-indigo-50/20">
-                        <CardHeader className="bg-indigo-50/50">
+                    <Card className="border-indigo-100 bg-indigo-50/10">
+                        <CardHeader className="bg-indigo-50/70 border-b border-indigo-100">
                             <CardTitle className="text-sm font-bold flex items-center gap-2 text-indigo-900">
                                 Penugasan Petugas / Staf
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="pt-4 space-y-3">
+                        <CardContent className="space-y-3">
                             <Label className="text-xs text-indigo-950 font-semibold">Tugaskan Laporan Kepada:</Label>
                             <Select value={assignedStafId} onValueChange={handleAssignPetugas} disabled={isAssigning}>
-                                <SelectTrigger className="bg-white border-indigo-200">
+                                <SelectTrigger className="w-full bg-white border-indigo-200">
                                     <SelectValue placeholder="Pilih Petugas Staf" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -460,14 +500,14 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 )}
 
                 <Card className="border-primary/20">
-                    <CardHeader className="bg-primary/5">
-                        <CardTitle className="text-lg">Update Status</CardTitle>
+                    <CardHeader className="bg-primary/5 border-b border-primary/10">
+                        <CardTitle className="text-base font-bold">Update Status</CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-6 space-y-4">
+                    <CardContent className="space-y-4">
                         <div className="space-y-2">
                             <Label>Ubah Status Ke:</Label>
-                            <Select value={status} onValueChange={setStatus}>
-                                <SelectTrigger>
+                            <Select value={status} onValueChange={handleStatusChange}>
+                                <SelectTrigger className="w-full">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -481,13 +521,45 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                             </Select>
                         </div>
                         <div className="space-y-2">
-                            <Label>Catatan Tindak Lanjut:</Label>
+                            <div className="flex items-center justify-between gap-2">
+                                <Label>Catatan Tindak Lanjut:</Label>
+                                {(STATUS_NOTE_TEMPLATES[status]?.length || 0) > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setStatusNotes(STATUS_NOTE_TEMPLATES[status][0])}
+                                        className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                                    >
+                                        Isi template
+                                    </button>
+                                )}
+                            </div>
                             <Textarea
-                                placeholder="Tulis alasan perubahan status atau catatan internal..."
+                                placeholder="Catatan ini dikirim ke pelapor melalui WhatsApp dan tampil di halaman pelacakan..."
                                 rows={4}
                                 value={statusNotes}
                                 onChange={(e) => setStatusNotes(e.target.value)}
                             />
+                            {(STATUS_NOTE_TEMPLATES[status]?.length || 0) > 1 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {STATUS_NOTE_TEMPLATES[status].map((tpl, idx) => (
+                                        <button
+                                            key={idx}
+                                            type="button"
+                                            onClick={() => setStatusNotes(tpl)}
+                                            className={`px-2 py-1 rounded border text-[10px] font-semibold transition-colors cursor-pointer ${
+                                                statusNotes.trim() === tpl
+                                                    ? "bg-primary/10 border-primary/30 text-primary"
+                                                    : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                                            }`}
+                                        >
+                                            Template {idx + 1}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            <p className="text-[10px] text-slate-500 leading-snug">
+                                Catatan ini ikut dikirim ke WhatsApp pelapor. Pastikan tidak mencantumkan data rahasia internal.
+                            </p>
                         </div>
                         <Button className="w-full" onClick={handleUpdateStatus} disabled={isUpdatingStatus}>
                             {isUpdatingStatus ? "Memperbarui..." : "Update Status"}
@@ -496,8 +568,8 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 </Card>
 
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg">Identitas Pelapor</CardTitle>
+                    <CardHeader className="border-b">
+                        <CardTitle className="text-base font-bold">Identitas Pelapor</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
                         <div className="flex justify-between items-center text-sm border-b pb-2">
@@ -538,8 +610,8 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 </Card>
 
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg">Riwayat Status</CardTitle>
+                    <CardHeader className="border-b">
+                        <CardTitle className="text-base font-bold">Riwayat Status</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-4">
@@ -557,14 +629,14 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 </Card>
 
                 {currentUserRole === "pimpinan" && (
-                    <Card className="border-red-200 bg-red-50/20">
-                        <CardHeader className="bg-red-50/50 pb-3">
+                    <Card className="border-red-200 bg-red-50/10">
+                        <CardHeader className="bg-red-50/70 border-b border-red-100">
                             <CardTitle className="text-sm font-bold flex items-center gap-2 text-red-700">
                                 <Trash2 className="h-4 w-4 text-red-600" />
                                 Hapus Laporan (Permanen)
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="pt-4 space-y-3">
+                        <CardContent className="space-y-3">
                             <p className="text-xs text-slate-600 leading-relaxed">
                                 Fitur Khusus Pimpinan: Hapus laporan dummy/pengetesan atau spam secara permanen beserta seluruh percakapan & berkas lampiran.
                             </p>
