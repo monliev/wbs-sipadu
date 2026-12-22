@@ -1073,20 +1073,22 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
 
             {/* Dialog Progres Pembuatan PDF */}
             <Dialog open={isGeneratingPdf} onOpenChange={() => {}}>
-                <DialogContent className="sm:max-w-md" showCloseButton={false}>
+                <DialogContent className="sm:max-w-md w-[calc(100vw-2rem)] overflow-hidden" showCloseButton={false}>
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-slate-900">
-                            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                            <Loader2 className="h-5 w-5 animate-spin text-primary shrink-0" />
                             Menyiapkan PDF Disposisi
                         </DialogTitle>
                         <DialogDescription>
                             Mohon tunggu, sistem sedang menyusun dokumen dan menggabungkan seluruh lampiran.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-3 py-2">
-                        <Progress value={pdfProgress} className="h-2.5" />
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="text-slate-600 truncate">{pdfStage || "Memproses..."}</span>
+                    <div className="space-y-3 py-2 min-w-0 w-full">
+                        <Progress value={pdfProgress} className="h-2.5 w-full" />
+                        <div className="flex items-center justify-between gap-3 text-xs min-w-0 w-full">
+                            <span className="text-slate-600 truncate min-w-0 flex-1" title={pdfStage}>
+                                {pdfStage || "Memproses..."}
+                            </span>
                             <span className="font-mono font-bold text-slate-900 shrink-0">{pdfProgress}%</span>
                         </div>
                         <p className="text-[11px] text-slate-500">
