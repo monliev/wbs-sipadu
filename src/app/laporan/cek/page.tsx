@@ -47,8 +47,8 @@ export default async function LaporanCekPage({ searchParams }: { searchParams: P
                 </Link>
             </header>
             <main className="container py-12 mx-auto px-4">
-                {serializedReport && !errorMessage ? (
-                    <PublicTrackingDetail report={serializedReport} />
+                {serializedReport && token && !errorMessage ? (
+                    <PublicTrackingDetail report={serializedReport} token={token} />
                 ) : (
                     <div className="space-y-6">
                         {errorMessage && (

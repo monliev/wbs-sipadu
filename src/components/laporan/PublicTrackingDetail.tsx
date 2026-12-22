@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,13 @@ import { sendPublicMessage, nudgeReport, submitReportRating } from "@/lib/action
 import Link from "next/link";
 import { toast } from "sonner";
 
-export default function PublicTrackingDetail({ report }: { report: any }) {
+export default function PublicTrackingDetail({ report, token }: { report: any; token: string }) {
+    const router = useRouter();
+    const withToken = (url: string) => {
+        if (!url || !url.startsWith("/api/uploads/")) return url;
+        const sep = url.includes("?") ? "&" : "?";
+        return `${url}${sep}kode=${encodeURIComponent(report.kode)}&token=${encodeURIComponent(token)}`;
+    };
     const [message, setMessage] = useState("");
     const [isSending, setIsSending] = useState(false);
     const [isNudging, setIsNudging] = useState(false);
@@ -58,12 +65,13 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
         if (!message && !attachedFile) return;
         setIsSending(true);
         try {
-            await sendPublicMessage(report.id, message, attachedFile?.url, attachedFile?.name);
+            await sendPublicMessage(report.id, token, message, attachedFile?.url, attachedFile?.name);
             toast.success("Pesan terkirim ke petugas");
             setMessage("");
             setAttachedFile(null);
-        } catch (error) {
-            toast.error("Gagal mengirim pesan");
+            router.refresh();
+        } catch (error: any) {
+            toast.error(error?.message || "Gagal mengirim pesan");
         } finally {
             setIsSending(false);
         }
@@ -72,7 +80,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
     const handleNudge = async () => {
         setIsNudging(true);
         try {
-            await nudgeReport(report.id);
+            await nudgeReport(report.id, token);
             toast.success("Permintaan update telah terkirim ke petugas.");
         } catch (error: any) {
             toast.error(error.message || "Gagal mengirim permintaan update");
@@ -88,7 +96,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
         }
         setIsSubmittingRating(true);
         try {
-            await submitReportRating(report.id, rating, review);
+            await submitReportRating(report.id, token, rating, review);
             toast.success("Terima kasih atas penilaian Anda!");
             setHasRated(true);
         } catch (error) {
@@ -268,7 +276,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
                                         {report.lampiran.map((file: any) => (
                                             <a
                                                 key={file.id}
-                                                href={file.url_storage}
+                                                href={withToken(file.url_storage)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="flex items-center gap-3 p-2.5 bg-slate-50 border rounded-xl hover:bg-white hover:border-primary hover:text-primary transition-all shadow-sm group min-w-[200px]"
@@ -306,7 +314,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
                                                  {msg.teks && <p className="leading-relaxed font-medium">{msg.teks}</p>}
                                                  {msg.file_url && (
                                                      <a
-                                                         href={msg.file_url}
+                                                         href={withToken(msg.file_url)}
                                                          target="_blank"
                                                          rel="noopener noreferrer"
                                                          className={`flex items-center gap-2 p-2 rounded-lg text-xs mt-2 border transition-all font-semibold ${
@@ -357,6 +365,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
                                     <Button
                                         variant="outline"
                                         size="icon"
+                                        aria-label="Lampirkan file pada pesan"
                                         onClick={() => document.getElementById("chat-file")?.click()}
                                         disabled={uploading || isSending}
                                         className="rounded-xl border-slate-200"
@@ -372,6 +381,7 @@ export default function PublicTrackingDetail({ report }: { report: any }) {
                                         disabled={uploading}
                                     />
                                     <Button
+                                        aria-label="Kirim pesan"
                                         onClick={handleSendMessage}
                                         className="rounded-xl shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all"
                                         disabled={isSending || uploading || (!message && !attachedFile)}

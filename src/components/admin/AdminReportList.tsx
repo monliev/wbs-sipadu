@@ -1,29 +1,47 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { getAllLaporan } from "@/lib/actions/admin";
 import { restoreLaporan } from "@/lib/actions/admin-detail";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Search, Filter, ArrowRight, Loader2, User, FileText, Calendar, ChevronRight, RotateCcw, Archive, Trash2 } from "lucide-react";
+import { Search, Filter, ArrowRight, Loader2, User, FileText, RotateCcw, Archive, ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { toast } from "sonner";
 
+const PAGE_SIZE = 15;
+
 export default function AdminReportList() {
     const router = useRouter();
+    const { data: session } = useSession();
+    const isPimpinan = (session?.user as any)?.role === "pimpinan";
     const [laporan, setLaporan] = useState<any[]>([]);
     const [filteredLaporan, setFilteredLaporan] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    // View Mode & Filters
+    // View Mode, Filters & Pagination
     const [viewMode, setViewMode] = useState<"aktif" | "terhapus">("aktif");
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("semua");
+    const [jenisFilter, setJenisFilter] = useState("semua");
+    const [opdFilter, setOpdFilter] = useState("semua");
+    const [page, setPage] = useState(1);
     const [restoringId, setRestoringId] = useState<string | null>(null);
+
+    const opdOptions = useMemo(() => {
+        const seen = new Map<string, string>();
+        for (const item of laporan) {
+            if (item.opd?.id && item.opd?.nama) {
+                seen.set(String(item.opd.id), item.opd.singkatan || item.opd.nama);
+            }
+        }
+        return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+    }, [laporan]);
 
     const loadData = (showDeleted: boolean) => {
         setIsLoading(true);
@@ -74,8 +92,32 @@ export default function AdminReportList() {
             result = result.filter(item => item.status === statusFilter);
         }
 
+        // Apply Jenis Filter
+        if (jenisFilter !== "semua") {
+            result = result.filter(item => item.jenis === jenisFilter);
+        }
+
+        // Apply OPD Filter
+        if (opdFilter !== "semua") {
+            result = result.filter(item => String(item.opd?.id) === opdFilter);
+        }
+
         setFilteredLaporan(result);
-    }, [searchTerm, statusFilter, laporan]);
+        setPage(1);
+    }, [searchTerm, statusFilter, jenisFilter, opdFilter, laporan]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredLaporan.length / PAGE_SIZE));
+    const paginatedLaporan = useMemo(() => {
+        const start = (page - 1) * PAGE_SIZE;
+        return filteredLaporan.slice(start, start + PAGE_SIZE);
+    }, [filteredLaporan, page]);
+
+    const isOverdue = (item: any) =>
+        viewMode === "aktif" &&
+        item.sla_deadline &&
+        item.status !== "selesai" &&
+        item.status !== "ditolak" &&
+        new Date(item.sla_deadline).getTime() < Date.now();
 
     if (isLoading) return (
         <div className="p-20 text-center flex flex-col items-center gap-4">
@@ -98,16 +140,18 @@ export default function AdminReportList() {
                 >
                     <FileText className="h-4 w-4" /> Laporan Aktif
                 </button>
-                <button
-                    onClick={() => setViewMode("terhapus")}
-                    className={`pb-3 px-4 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
-                        viewMode === "terhapus"
-                            ? "border-red-500 text-red-600"
-                            : "border-transparent text-slate-400 hover:text-slate-600"
-                    }`}
-                >
-                    <Archive className="h-4 w-4 text-red-500" /> Terhapus / Disembunyikan
-                </button>
+                {isPimpinan && (
+                    <button
+                        onClick={() => setViewMode("terhapus")}
+                        className={`pb-3 px-4 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+                            viewMode === "terhapus"
+                                ? "border-red-500 text-red-600"
+                                : "border-transparent text-slate-400 hover:text-slate-600"
+                        }`}
+                    >
+                        <Archive className="h-4 w-4 text-red-500" /> Terhapus / Disembunyikan
+                    </button>
+                )}
             </div>
 
             <Card className="border-none shadow-sm bg-white">
@@ -127,7 +171,7 @@ export default function AdminReportList() {
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        <div className="w-full md:w-56">
+                        <div className="w-full md:w-44">
                             <Select value={statusFilter} onValueChange={setStatusFilter}>
                                 <SelectTrigger className="h-11 bg-slate-50 border-slate-200">
                                     <div className="flex items-center gap-2">
@@ -143,9 +187,37 @@ export default function AdminReportList() {
                                 <SelectContent>
                                     <SelectItem value="semua">Semua Status</SelectItem>
                                     <SelectItem value="menunggu">Menunggu</SelectItem>
+                                    <SelectItem value="verifikasi">Verifikasi</SelectItem>
+                                    <SelectItem value="klarifikasi">Klarifikasi</SelectItem>
                                     <SelectItem value="proses">Diproses</SelectItem>
                                     <SelectItem value="selesai">Selesai</SelectItem>
                                     <SelectItem value="ditolak">Ditolak</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="w-full md:w-40">
+                            <Select value={jenisFilter} onValueChange={setJenisFilter}>
+                                <SelectTrigger className="h-11 bg-slate-50 border-slate-200">
+                                    <SelectValue placeholder="Jenis" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Jenis</SelectItem>
+                                    <SelectItem value="pengaduan">Pengaduan</SelectItem>
+                                    <SelectItem value="wbs">WBS</SelectItem>
+                                    <SelectItem value="asn">ASN</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="w-full md:w-52">
+                            <Select value={opdFilter} onValueChange={setOpdFilter}>
+                                <SelectTrigger className="h-11 bg-slate-50 border-slate-200">
+                                    <SelectValue placeholder="OPD / Instansi" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua OPD</SelectItem>
+                                    {opdOptions.map(([opdId, opdName]) => (
+                                        <SelectItem key={opdId} value={opdId}>{opdName}</SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -168,8 +240,8 @@ export default function AdminReportList() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y border-b">
-                                {filteredLaporan.length > 0 ? (
-                                    filteredLaporan.map((item) => (
+                                {paginatedLaporan.length > 0 ? (
+                                    paginatedLaporan.map((item) => (
                                         <tr
                                             key={item.id}
                                             className="hover:bg-slate-50/80 transition-all group cursor-pointer"
@@ -182,7 +254,14 @@ export default function AdminReportList() {
                                             </td>
                                             <td className="px-6 py-4">
                                                 <p className="font-semibold text-slate-900 max-w-sm truncate group-hover:text-primary transition-colors">{item.judul}</p>
-                                                <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-wider font-bold">{item.opd?.nama}</p>
+                                                <div className="flex flex-wrap items-center gap-2 mt-1">
+                                                    <p className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">{item.opd?.nama}</p>
+                                                    {isOverdue(item) && (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold uppercase">
+                                                            <AlertCircle className="h-2.5 w-2.5" /> Lewat SLA
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 {item.is_anonim ? (
@@ -253,6 +332,38 @@ export default function AdminReportList() {
                             </tbody>
                         </table>
                     </div>
+                    {filteredLaporan.length > PAGE_SIZE && (
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 bg-slate-50/50 border-t text-xs text-slate-600">
+                            <p>
+                                Menampilkan {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredLaporan.length)} dari {filteredLaporan.length} laporan
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={page <= 1}
+                                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                    className="h-8 gap-1 text-xs"
+                                >
+                                    <ChevronLeft className="h-3.5 w-3.5" /> Sebelumnya
+                                </Button>
+                                <span className="font-semibold px-2">
+                                    {page} / {totalPages}
+                                </span>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={page >= totalPages}
+                                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                    className="h-8 gap-1 text-xs"
+                                >
+                                    Berikutnya <ChevronRight className="h-3.5 w-3.5" />
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>

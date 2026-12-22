@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth-utils";
 import { notifyStatusChange } from "./notifikasi";
+import { writeAuditLog } from "@/lib/audit";
 
 export async function getReportDetail(id: string) {
     const session = await requireAdmin();
@@ -43,14 +44,19 @@ export async function getReportDetail(id: string) {
 export async function updateReportStatus(id: string, newStatus: any, notes: string) {
     const session = await requireAdmin();
     const userId = (session.user as any).id;
+    const role = (session.user as any).role;
+    const opdId = (session.user as any).opd_id;
 
     // Get current status for history
     const current = await prisma.laporan.findUnique({
         where: { id },
-        select: { status: true }
+        select: { status: true, opd_id: true }
     });
 
     if (!current) throw new Error("Report not found");
+    if (role === "asn" && current.opd_id !== opdId) {
+        throw new Error("Unauthorized: Anda tidak berhak mengubah laporan dari OPD lain.");
+    }
 
     const updated = await prisma.laporan.update({
         where: { id },
@@ -69,6 +75,16 @@ export async function updateReportStatus(id: string, newStatus: any, notes: stri
 
     revalidatePath(`/admin/laporan/${id}`);
 
+    await writeAuditLog({
+        action: "REPORT_STATUS_UPDATED",
+        entity: "laporan",
+        entityId: id,
+        userId,
+        userEmail: session.user?.email,
+        userRole: role,
+        details: { from: current.status, to: newStatus },
+    });
+
     // Non-blocking notification
     notifyStatusChange(updated, current.status, newStatus, notes).catch(err => console.error("Notification failed:", err));
 
@@ -78,14 +94,32 @@ export async function updateReportStatus(id: string, newStatus: any, notes: stri
 export async function sendAdminMessage(laporanId: string, text: string, fileUrl?: string, fileName?: string) {
     const session = await requireAdmin();
     const userId = (session.user as any).id;
+    const role = (session.user as any).role;
+    const opdId = (session.user as any).opd_id;
+
+    const laporan = await prisma.laporan.findUnique({
+        where: { id: laporanId },
+        select: { opd_id: true }
+    });
+    if (!laporan) throw new Error("Laporan tidak ditemukan");
+    if (role === "asn" && laporan.opd_id !== opdId) {
+        throw new Error("Unauthorized: Anda tidak berhak membalas laporan dari OPD lain.");
+    }
+
+    const safeFileUrl = fileUrl
+        ? (fileUrl.startsWith("/api/uploads/") && !fileUrl.includes("..") ? fileUrl : null)
+        : null;
+    if (fileUrl && !safeFileUrl) {
+        throw new Error("URL lampiran tidak valid.");
+    }
 
     const message = await prisma.pesan.create({
         data: {
             laporan_id: laporanId,
             user_id: userId,
             teks: text,
-            file_url: fileUrl || null,
-            file_name: fileName || null,
+            file_url: safeFileUrl,
+            file_name: fileName ? fileName.slice(0, 255) : null,
             is_internal: false // Visible to reporter
         }
     });
@@ -166,6 +200,17 @@ export async function assignReportPetugas(laporanId: string, petugasId: string |
     });
 
     revalidatePath(`/admin/laporan/${laporanId}`);
+
+    await writeAuditLog({
+        action: "REPORT_ASSIGNED",
+        entity: "laporan",
+        entityId: laporanId,
+        userId: changerId,
+        userEmail: session.user?.email,
+        userRole: role,
+        details: { petugas_id: petugasId, petugas_nama: petugasNama || null },
+    });
+
     return updated;
 }
 
@@ -193,7 +238,7 @@ export async function getPengaturan() {
 
 export async function updatePengaturan(data: { recaptcha_site_key: string; recaptcha_secret_key: string; is_recaptcha_active: boolean; allow_hard_delete?: boolean }) {
     const { requirePimpinan } = require("@/lib/auth-utils");
-    await requirePimpinan(); // Hanya pimpinan yang boleh menyimpan/mengedit settings
+    const session = await requirePimpinan(); // Hanya pimpinan yang boleh menyimpan/mengedit settings
 
     const updated = await prisma.pengaturan.upsert({
         where: { id: "system" },
@@ -210,6 +255,19 @@ export async function updatePengaturan(data: { recaptcha_site_key: string; recap
             is_recaptcha_active: data.is_recaptcha_active,
             allow_hard_delete: data.allow_hard_delete ?? true
         }
+    });
+
+    await writeAuditLog({
+        action: "SETTINGS_UPDATED",
+        entity: "pengaturan",
+        entityId: "system",
+        userId: (session.user as any).id,
+        userEmail: session.user?.email,
+        userRole: (session.user as any).role,
+        details: {
+            is_recaptcha_active: data.is_recaptcha_active,
+            allow_hard_delete: updated.allow_hard_delete,
+        },
     });
 
     revalidatePath("/admin/pengaturan");
@@ -307,6 +365,16 @@ export async function deleteLaporan(laporanId: string, confirmationKode: string,
         });
     }
 
+    await writeAuditLog({
+        action: isHardDeleteMode ? "REPORT_HARD_DELETED" : "REPORT_SOFT_DELETED",
+        entity: "laporan",
+        entityId: laporanId,
+        userId,
+        userEmail: session.user?.email,
+        userRole: (session.user as any).role,
+        details: { kode: laporan.kode, alasan: alasan.trim() },
+    });
+
     revalidatePath("/admin/laporan");
     revalidatePath("/admin");
 
@@ -339,6 +407,16 @@ export async function restoreLaporan(laporanId: string) {
                 }
             }
         }
+    });
+
+    await writeAuditLog({
+        action: "REPORT_RESTORED",
+        entity: "laporan",
+        entityId: laporanId,
+        userId,
+        userEmail: session.user?.email,
+        userRole: (session.user as any).role,
+        details: { kode: laporan.kode },
     });
 
     revalidatePath("/admin/laporan");

@@ -516,7 +516,12 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                             <div className="flex flex-col items-end">
                                 <span className="font-mono text-xs">{report.no_hp_pelapor}</span>
                                 <a
-                                    href={`https://wa.me/62${report.no_hp_pelapor}`}
+                                    href={`https://wa.me/${(() => {
+                                        const digits = String(report.no_hp_pelapor || "").replace(/\D/g, "");
+                                        if (digits.startsWith("62")) return digits;
+                                        if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+                                        return `62${digits}`;
+                                    })()}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-[10px] text-green-600 hover:underline font-bold mt-1 flex items-center gap-1"

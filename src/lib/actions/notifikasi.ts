@@ -48,6 +48,7 @@ export async function sendWhatsApp(target: string, message: string) {
  * Mendapatkan riwayat notifikasi sistem
  */
 export async function getNotificationLog() {
+    await requireStaff();
     return await prisma.notifikasi.findMany({
         orderBy: { created_at: "desc" },
         take: 50,
@@ -59,7 +60,7 @@ export async function getNotificationLog() {
     });
 }
 
-import { generateTrackingToken } from "@/lib/auth-utils";
+import { generateTrackingToken, requireStaff } from "@/lib/auth-utils";
 
 /**
  * Fungsi pembantu untuk mengirim notifikasi laporan baru

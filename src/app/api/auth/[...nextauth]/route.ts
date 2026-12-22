@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
 import { compare } from "bcryptjs";
 import { loginSchema } from "@/lib/validations/auth";
+import { writeAuditLog } from "@/lib/audit";
 
 export const authOptions = {
     providers: [
@@ -39,7 +40,10 @@ export const authOptions = {
                         const verifyRes = await fetch(verifyUrl, {
                             method: "POST",
                             headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                            body: `secret=${config.recaptcha_secret_key}&response=${token}`
+                            body: new URLSearchParams({
+                                secret: config.recaptcha_secret_key,
+                                response: token,
+                            }),
                         });
                         const verifyJSON = await verifyRes.json();
 
@@ -60,11 +64,39 @@ export const authOptions = {
                     where: { email: email.trim() }
                 });
 
-                if (!user || !user.password || !user.is_aktif) return null;
+                if (!user || !user.password || !user.is_aktif) {
+                    await writeAuditLog({
+                        action: "LOGIN_FAILED",
+                        entity: "user",
+                        userEmail: email.trim(),
+                        details: { reason: "user_not_found_or_inactive" },
+                    });
+                    return null;
+                }
 
                 const isPasswordValid = await compare(password, user.password);
 
-                if (!isPasswordValid) return null;
+                if (!isPasswordValid) {
+                    await writeAuditLog({
+                        action: "LOGIN_FAILED",
+                        entity: "user",
+                        entityId: user.id,
+                        userEmail: user.email,
+                        userRole: user.role,
+                        details: { reason: "invalid_password" },
+                    });
+                    return null;
+                }
+
+                await writeAuditLog({
+                    action: "LOGIN_SUCCESS",
+                    entity: "user",
+                    entityId: user.id,
+                    userId: user.id,
+                    userEmail: user.email,
+                    userRole: user.role,
+                    details: { provider: "credentials" },
+                });
 
                 return {
                     id: user.id,

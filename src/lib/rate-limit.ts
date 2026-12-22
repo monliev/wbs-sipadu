@@ -1,6 +1,21 @@
 import { headers } from "next/headers";
 
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+const MAX_RATE_LIMIT_ENTRIES = 10_000;
+
+function pruneExpiredEntries(now: number) {
+    if (rateLimitMap.size < MAX_RATE_LIMIT_ENTRIES / 2) return;
+    for (const [key, entry] of rateLimitMap.entries()) {
+        if (now > entry.resetTime) {
+            rateLimitMap.delete(key);
+        }
+    }
+    // Hard cap agar tidak memicu OOM saat terjadi IP spoofing/flood
+    if (rateLimitMap.size >= MAX_RATE_LIMIT_ENTRIES) {
+        const oldestKey = rateLimitMap.keys().next().value;
+        if (oldestKey) rateLimitMap.delete(oldestKey);
+    }
+}
 
 /**
  * Mendapatkan IP Address asli klien dari headers Next.js
@@ -34,6 +49,7 @@ interface RateLimitResponse {
  */
 export function limitRate(action: string, ip: string, limit: number, windowMs: number): RateLimitResponse {
     const now = Date.now();
+    pruneExpiredEntries(now);
     const key = `${action}:${ip}`;
     const record = rateLimitMap.get(key);
 

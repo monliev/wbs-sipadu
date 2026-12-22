@@ -40,10 +40,20 @@ export async function requirePimpinan() {
     return await requireRole(["pimpinan"] as any);
 }
 
-// Generate secure tracking token using SHA-256 and secret key
+export async function requireStaff() {
+    return await requireRole(["petugas", "pimpinan"] as any);
+}
+
+// Generate secure tracking token using HMAC-SHA256 and secret key
 export function generateTrackingToken(kode: string, noHp: string): string {
     const crypto = require("crypto");
-    const secret = process.env.NEXTAUTH_SECRET || "default-sipadu-secret-key-321";
+    const secret = process.env.NEXTAUTH_SECRET;
+    if (!secret) {
+        if (process.env.NODE_ENV === "production") {
+            throw new Error("NEXTAUTH_SECRET wajib disetel pada environment production.");
+        }
+    }
+    const effectiveSecret = secret || "dev-only-sipadu-tracking-secret";
     
     // Jika input noHp masih dalam bentuk terenkripsi (format iv:ciphertext), dekrip terlebih dahulu
     let rawNoHp = noHp;
@@ -63,7 +73,7 @@ export function generateTrackingToken(kode: string, noHp: string): string {
     }
     
     return crypto
-        .createHmac("sha256", secret)
+        .createHmac("sha256", effectiveSecret)
         .update(`${kode}:${cleanNoHp}`)
         .digest("hex");
 }

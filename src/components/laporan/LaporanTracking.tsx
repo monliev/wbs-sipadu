@@ -56,7 +56,7 @@ export default function LaporanTracking() {
                                 <Label htmlFor="kode">Kode Laporan</Label>
                                 <Input
                                     id="kode"
-                                    placeholder="TRG-2024-0001"
+                                    placeholder={`TRG-${new Date().getFullYear()}-0001`}
                                     value={kode}
                                     onChange={(e) => setKode(e.target.value)}
                                     className="font-mono uppercase h-12 text-lg"
@@ -74,6 +74,7 @@ export default function LaporanTracking() {
                                         className="h-12 text-lg rounded-l-none"
                                     />
                                 </div>
+                                <p className="text-[11px] text-slate-500">Boleh mengetik format 812... maupun 0812...</p>
                             </div>
                         </div>
                         <div className="flex justify-end mt-4">

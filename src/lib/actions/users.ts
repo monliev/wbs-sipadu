@@ -1,14 +1,15 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth-utils";
+import { requirePimpinan } from "@/lib/auth-utils";
 import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { hash } from "bcryptjs";
+import { writeAuditLog } from "@/lib/audit";
 
 export async function getAllUsers() {
     try {
-        await requireAdmin();
+        await requirePimpinan();
         const users = await prisma.user.findMany({
             orderBy: { created_at: "desc" },
             include: {
@@ -31,10 +32,19 @@ export async function getAllUsers() {
 
 export async function updateUserRole(id: string, role: Role) {
     try {
-        await requireAdmin();
+        const session = await requirePimpinan();
         await prisma.user.update({
             where: { id },
             data: { role }
+        });
+        await writeAuditLog({
+            action: "USER_ROLE_UPDATED",
+            entity: "user",
+            entityId: id,
+            userId: (session.user as any).id,
+            userEmail: session.user?.email,
+            userRole: (session.user as any).role,
+            details: { newRole: role },
         });
         revalidatePath("/admin/users");
         return { success: true };
@@ -46,10 +56,19 @@ export async function updateUserRole(id: string, role: Role) {
 
 export async function toggleUserStatus(id: string, isAktif: boolean) {
     try {
-        await requireAdmin();
+        const session = await requirePimpinan();
         await prisma.user.update({
             where: { id },
             data: { is_aktif: isAktif }
+        });
+        await writeAuditLog({
+            action: "USER_STATUS_TOGGLED",
+            entity: "user",
+            entityId: id,
+            userId: (session.user as any).id,
+            userEmail: session.user?.email,
+            userRole: (session.user as any).role,
+            details: { is_aktif: isAktif },
         });
         revalidatePath("/admin/users");
         return { success: true };
@@ -61,7 +80,7 @@ export async function toggleUserStatus(id: string, isAktif: boolean) {
 
 export async function deleteUser(id: string) {
     try {
-        const session = await requireAdmin();
+        const session = await requirePimpinan();
 
         // Cegah menghapus diri sendiri
         if ((session.user as any).id === id) {
@@ -100,6 +119,16 @@ export async function deleteUser(id: string) {
             where: { id }
         });
 
+        await writeAuditLog({
+            action: "USER_DELETED",
+            entity: "user",
+            entityId: id,
+            userId: (session.user as any).id,
+            userEmail: session.user?.email,
+            userRole: (session.user as any).role,
+            details: { targetEmail: user.email, targetRole: user.role },
+        });
+
         revalidatePath("/admin/users");
         return { success: true };
     } catch (err: any) {
@@ -110,7 +139,7 @@ export async function deleteUser(id: string) {
 
 export async function createUser(data: any) {
     try {
-        await requireAdmin();
+        const session = await requirePimpinan();
         
         // Cek email
         const existing = await prisma.user.findUnique({
@@ -128,7 +157,7 @@ export async function createUser(data: any) {
 
         const hashedPassword = await hash(data.password, 10);
 
-        await prisma.user.create({
+        const created = await prisma.user.create({
             data: {
                 nama: data.nama,
                 email: data.email,
@@ -138,6 +167,16 @@ export async function createUser(data: any) {
                 provider: "email",
                 opd_id: data.opd_id ? Number(data.opd_id) : null
             }
+        });
+
+        await writeAuditLog({
+            action: "USER_CREATED",
+            entity: "user",
+            entityId: created.id,
+            userId: (session.user as any).id,
+            userEmail: session.user?.email,
+            userRole: (session.user as any).role,
+            details: { targetEmail: created.email, targetRole: created.role, opd_id: created.opd_id },
         });
 
         revalidatePath("/admin/users");
@@ -150,7 +189,7 @@ export async function createUser(data: any) {
 
 export async function resetUserPassword(id: string, newPassword: string) {
     try {
-        await requireAdmin();
+        const session = await requirePimpinan();
         
         const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
         if (!passwordRegex.test(newPassword)) {
@@ -162,6 +201,15 @@ export async function resetUserPassword(id: string, newPassword: string) {
         await prisma.user.update({
             where: { id },
             data: { password: hashedPassword }
+        });
+
+        await writeAuditLog({
+            action: "USER_PASSWORD_RESET",
+            entity: "user",
+            entityId: id,
+            userId: (session.user as any).id,
+            userEmail: session.user?.email,
+            userRole: (session.user as any).role,
         });
 
         revalidatePath("/admin/users");
@@ -204,6 +252,15 @@ export async function changeOwnPassword(oldPassword: string, newPassword: string
         await prisma.user.update({
             where: { id: userId },
             data: { password: hashedNewPassword }
+        });
+
+        await writeAuditLog({
+            action: "USER_PASSWORD_CHANGED",
+            entity: "user",
+            entityId: userId,
+            userId,
+            userEmail: session.user?.email,
+            userRole: (session.user as any).role,
         });
 
         return { success: true };

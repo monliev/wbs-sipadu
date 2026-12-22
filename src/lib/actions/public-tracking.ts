@@ -107,17 +107,45 @@ export async function getPublicReportDetail(kode: string, token: string) {
 }
 
 
-export async function sendPublicMessage(laporanId: string, text: string, fileUrl?: string, fileName?: string) {
+async function assertValidTrackingToken(laporanId: string, token: string) {
+    if (!token) {
+        throw new Error("Akses ditolak: Token pelacakan wajib disertakan.");
+    }
+    const report = await prisma.laporan.findFirst({
+        where: { id: laporanId, is_deleted: false },
+        select: { id: true, kode: true, no_hp_pelapor: true, last_nudge_at: true }
+    });
+    if (!report) {
+        throw new Error("Laporan tidak ditemukan");
+    }
+    const { decrypt } = require("@/lib/crypto");
+    const decryptedNoHp = decrypt(report.no_hp_pelapor);
+    if (!verifyTrackingToken(report.kode, decryptedNoHp, token)) {
+        throw new Error("Akses ditolak: Token tidak valid untuk laporan ini.");
+    }
+    return report;
+}
+
+function sanitizeUploadUrl(fileUrl?: string | null): string | null {
+    if (!fileUrl) return null;
+    if (!fileUrl.startsWith("/api/uploads/") || fileUrl.includes("..")) {
+        throw new Error("URL lampiran tidak valid.");
+    }
+    return fileUrl;
+}
+
+export async function sendPublicMessage(laporanId: string, token: string, text: string, fileUrl?: string, fileName?: string) {
     const validated = messageSchema.parse({ laporanId, text });
     await checkRateLimit("public-chat-global", 3000); // Cooldown 3 detik secara global per IP untuk mencegah spamming chat
+    await assertValidTrackingToken(validated.laporanId, token);
 
     const message = await prisma.pesan.create({
         data: {
             laporan_id: validated.laporanId,
             user_id: null,
             teks: validated.text,
-            file_url: fileUrl || null,
-            file_name: fileName || null,
+            file_url: sanitizeUploadUrl(fileUrl),
+            file_name: fileName ? fileName.slice(0, 255) : null,
             is_internal: false
         }
     });
@@ -126,15 +154,9 @@ export async function sendPublicMessage(laporanId: string, text: string, fileUrl
     return message;
 }
 
-export async function nudgeReport(laporanId: string) {
+export async function nudgeReport(laporanId: string, token: string) {
     const validated = nudgeSchema.parse({ laporanId });
-
-    const report = await prisma.laporan.findUnique({
-        where: { id: validated.laporanId },
-        select: { last_nudge_at: true, kode: true }
-    });
-
-    if (!report) throw new Error("Laporan tidak ditemukan");
+    const report = await assertValidTrackingToken(validated.laporanId, token);
 
     // Cooldown check: 24 hours
     if (report.last_nudge_at) {
@@ -163,9 +185,10 @@ export async function nudgeReport(laporanId: string) {
     return { success: true };
 }
 
-export async function submitReportRating(laporanId: string, rating: number, review: string) {
+export async function submitReportRating(laporanId: string, token: string, rating: number, review: string) {
     const validated = ratingSchema.parse({ laporanId, rating, review });
     await checkRateLimit(`rating-${laporanId}`, 60000); // 1 min cooldown
+    await assertValidTrackingToken(validated.laporanId, token);
 
     await prisma.laporan.update({
         where: { id: validated.laporanId },

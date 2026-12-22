@@ -6,7 +6,7 @@ export default function Home() {
     <div className="flex flex-col min-h-screen">
       {/* Header */}
       <header className="px-4 lg:px-6 h-16 flex items-center border-b bg-white sticky top-0 z-50">
-        <Link className="flex items-center justify-center" href="#">
+        <Link className="flex items-center justify-center" href="/">
           <Shield className="h-6 w-6 text-primary" />
           <span className="ml-2 text-xl font-bold tracking-tighter text-primary">SIPADU</span>
         </Link>
@@ -33,16 +33,18 @@ export default function Home() {
                   Inspektorat Kabupaten Trenggalek hadir untuk melayani pengaduan Anda secara profesional, aman, dan transparan.
                 </p>
               </div>
-              <div className="space-x-4">
-                <Link href="/laporan/baru">
-                  <button className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-8 py-2 text-sm font-medium text-white shadow transition-colors hover:bg-primary/90">
-                    Buat Laporan <ArrowRight className="ml-2 h-4 w-4" />
-                  </button>
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
+                <Link
+                  href="/laporan/baru"
+                  className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-8 py-2 text-sm font-medium text-white shadow transition-colors hover:bg-primary/90"
+                >
+                  Buat Laporan <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
-                <Link href="/laporan/cek">
-                  <button className="inline-flex h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-8 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-slate-100 hover:text-slate-900">
-                    Cek Status Laporan
-                  </button>
+                <Link
+                  href="/laporan/cek"
+                  className="inline-flex h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-8 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-slate-100 hover:text-slate-900"
+                >
+                  Cek Status Laporan
                 </Link>
               </div>
             </div>
@@ -153,9 +155,9 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t bg-slate-50">
-        <p className="text-xs text-slate-500">© 2024 Inspektorat Kabupaten Trenggalek. Seluruh hak cipta dilindungi.</p>
+        <p className="text-xs text-slate-500">© {new Date().getFullYear()} Inspektorat Kabupaten Trenggalek. Seluruh hak cipta dilindungi.</p>
         <nav className="sm:ml-auto flex gap-4 sm:gap-6">
-          <Link className="text-xs hover:underline underline-offset-4" href="#">
+          <Link className="text-xs hover:underline underline-offset-4" href="/privasi">
             Kebijakan Privasi
           </Link>
           <Link className="text-xs hover:underline underline-offset-4" href="#">

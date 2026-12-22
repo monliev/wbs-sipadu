@@ -2,17 +2,37 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-utils";
+import { writeAuditLog } from "@/lib/audit";
 
 export async function getAdminStats() {
-    await requireAdmin();
-    const total = await prisma.laporan.count({ where: { is_deleted: false } });
-    const menunggu = await prisma.laporan.count({ where: { status: "menunggu", is_deleted: false } });
-    const proses = await prisma.laporan.count({ where: { status: "proses", is_deleted: false } });
-    const selesai = await prisma.laporan.count({ where: { status: "selesai", is_deleted: false } });
+    const session = await requireAdmin();
+    const role = (session.user as any).role;
+    const opdId = (session.user as any).opd_id;
+
+    const baseWhere: any = { is_deleted: false };
+    if (role === "asn") {
+        if (!opdId) {
+            return { total: 0, menunggu: 0, proses: 0, selesai: 0, ditolak: 0, overdue: 0, perKategori: [] };
+        }
+        baseWhere.opd_id = opdId;
+    }
+
+    const total = await prisma.laporan.count({ where: baseWhere });
+    const menunggu = await prisma.laporan.count({ where: { ...baseWhere, status: "menunggu" } });
+    const proses = await prisma.laporan.count({ where: { ...baseWhere, status: "proses" } });
+    const selesai = await prisma.laporan.count({ where: { ...baseWhere, status: "selesai" } });
+    const ditolak = await prisma.laporan.count({ where: { ...baseWhere, status: "ditolak" } });
+    const overdue = await prisma.laporan.count({
+        where: {
+            ...baseWhere,
+            status: { notIn: ["selesai", "ditolak"] },
+            sla_deadline: { lt: new Date() },
+        },
+    });
 
     const perKategori = await prisma.laporan.groupBy({
         by: ["jenis"],
-        where: { is_deleted: false },
+        where: baseWhere,
         _count: { _all: true }
     });
 
@@ -21,6 +41,8 @@ export async function getAdminStats() {
         menunggu,
         proses,
         selesai,
+        ditolak,
+        overdue,
         perKategori: perKategori.map(k => ({ name: k.jenis, value: k._count._all })),
     };
 }
@@ -53,15 +75,20 @@ export async function getAllLaporan(showDeleted: boolean = false) {
 export async function updateLaporanStatus(id: string, status: any, catatan?: string) {
     const session = await requireAdmin();
     const userId = (session.user as any).id;
+    const role = (session.user as any).role;
+    const opdId = (session.user as any).opd_id;
 
     const current = await prisma.laporan.findUnique({
         where: { id },
-        select: { status: true }
+        select: { status: true, opd_id: true }
     });
 
     if (!current) throw new Error("Laporan tidak ditemukan");
+    if (role === "asn" && current.opd_id !== opdId) {
+        throw new Error("Unauthorized: Anda tidak berhak mengubah status laporan dari OPD lain.");
+    }
 
-    return await prisma.laporan.update({
+    const updated = await prisma.laporan.update({
         where: { id },
         data: {
             status,
@@ -75,4 +102,16 @@ export async function updateLaporanStatus(id: string, status: any, catatan?: str
             }
         }
     });
+
+    await writeAuditLog({
+        action: "REPORT_STATUS_UPDATED",
+        entity: "laporan",
+        entityId: id,
+        userId,
+        userEmail: session.user?.email,
+        userRole: role,
+        details: { from: current.status, to: status },
+    });
+
+    return updated;
 }

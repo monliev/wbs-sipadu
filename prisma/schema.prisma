@@ -165,3 +165,23 @@ enum LaporanStatus {
   selesai
   ditolak
 }
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String   @db.VarChar(100)
+  entity     String   @db.VarChar(60)
+  entity_id  String?  @db.VarChar(128)
+  user_id    String?  @db.VarChar(128)
+  user_email String?  @db.VarChar(255)
+  user_role  String?  @db.VarChar(40)
+  ip_address String?  @db.VarChar(64)
+  user_agent String?  @db.VarChar(512)
+  details    Json?
+  created_at DateTime @default(now())
+
+  @@index([action])
+  @@index([entity, entity_id])
+  @@index([user_id])
+  @@index([created_at])
+  @@map("audit_logs")
+}

@@ -1,17 +1,18 @@
 const { PrismaClient } = require('@prisma/client')
-const bcrypt = require('bcryptjs')
-require('dotenv').config()
-
-const { PrismaClient } = require('@prisma/client')
 const { PrismaMariaDb } = require('@prisma/adapter-mariadb')
+const bcrypt = require('bcryptjs')
 require('dotenv').config()
 
 const adapter = new PrismaMariaDb({ connectionString: process.env.DATABASE_URL })
 const prisma = new PrismaClient({ adapter })
 
 async function main() {
-    const hashedPassword = await bcrypt.hash('admin123', 10)
-    console.log('Seeding user with hash:', hashedPassword)
+    const rawPassword = process.env.SEED_ADMIN_PASSWORD
+    if (!rawPassword || rawPassword.length < 12) {
+        throw new Error('Set SEED_ADMIN_PASSWORD (min 12 karakter) sebelum menjalankan seed_admin.js')
+    }
+    const hashedPassword = await bcrypt.hash(rawPassword, 10)
+    console.log('Seeding admin user...')
 
     await prisma.user.upsert({
         where: { email: 'admin@trenggalekkab.go.id' },

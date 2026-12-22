@@ -52,9 +52,22 @@ export default function LaporanWizard() {
     const handleSubmit = async () => {
         setIsSubmitting(true);
         try {
-            // Basic validation before submission
-            if (!formData.judul || !formData.uraian || !formData.opd_id || !formData.no_hp_pelapor || !formData.nama_pelapor) {
-                toast.error("Harap isi semua field yang wajib");
+            // Validasi field wajib (nama hanya wajib bila bukan mode anonim)
+            const missingFields: string[] = [];
+            if (!formData.judul?.trim()) missingFields.push("Judul laporan");
+            if (!formData.uraian?.trim()) missingFields.push("Uraian kejadian");
+            if (!formData.opd_id) missingFields.push("OPD/Instansi");
+            if (!formData.no_hp_pelapor?.trim()) missingFields.push("Nomor WhatsApp");
+            if (!formData.is_anonim && !formData.nama_pelapor?.trim()) missingFields.push("Nama pelapor");
+
+            if (missingFields.length > 0) {
+                toast.error(`Harap lengkapi: ${missingFields.join(", ")}`);
+                setIsSubmitting(false);
+                return;
+            }
+
+            if ((formData.uraian?.trim().length || 0) < 50) {
+                toast.error("Uraian kejadian minimal 50 karakter agar dapat diverifikasi.");
                 setIsSubmitting(false);
                 return;
             }
@@ -65,9 +78,10 @@ export default function LaporanWizard() {
                 setResultToken(res.token || null);
                 setStep(5); // Success step
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error(error);
-            toast.error("Terjadi kesalahan saat mengirim laporan");
+            const message = error?.issues?.[0]?.message || error?.message || "Terjadi kesalahan saat mengirim laporan";
+            toast.error(message);
         } finally {
             setIsSubmitting(false);
         }

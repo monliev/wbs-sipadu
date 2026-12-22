@@ -1,50 +1,71 @@
 import crypto from "crypto";
 
-const ALGORITHM = "aes-256-cbc";
-const ENCRYPTION_KEY_RAW = process.env.ENCRYPTION_KEY || "default-sipadu-secret-key-32-chars-long";
+const LEGACY_ALGORITHM = "aes-256-cbc";
+const GCM_ALGORITHM = "aes-256-gcm";
+const ENCRYPTION_KEY_RAW = process.env.ENCRYPTION_KEY;
+
+if (!ENCRYPTION_KEY_RAW && process.env.NODE_ENV === "production") {
+    throw new Error("ENCRYPTION_KEY wajib disetel pada environment production.");
+}
 
 // Pastikan Key selalu berukuran 32 bytes (256 bits) dengan men-hash key mentah menggunakan SHA-256
-const KEY = crypto.createHash("sha256").update(ENCRYPTION_KEY_RAW).digest();
-const IV_LENGTH = 16;
+const KEY = crypto
+    .createHash("sha256")
+    .update(ENCRYPTION_KEY_RAW || "dev-only-sipadu-encryption-key")
+    .digest();
+const CBC_IV_LENGTH = 16;
+const GCM_IV_LENGTH = 12;
 
 /**
- * Melakukan enkripsi teks menggunakan AES-256-CBC
+ * Melakukan enkripsi teks menggunakan AES-256-GCM (authenticated encryption).
  * @param text Teks biasa
- * @returns Teks terenkripsi dengan format iv:ciphertext dalam format hex
+ * @returns Teks terenkripsi dengan format gcm:iv:authTag:ciphertext (hex)
  */
 export function encrypt(text: string): string {
     if (!text) return "";
-    const iv = crypto.randomBytes(IV_LENGTH);
-    const cipher = crypto.createCipheriv(ALGORITHM, KEY, iv);
+    const iv = crypto.randomBytes(GCM_IV_LENGTH);
+    const cipher = crypto.createCipheriv(GCM_ALGORITHM, KEY, iv);
     let encrypted = cipher.update(text, "utf8", "hex");
     encrypted += cipher.final("hex");
-    
-    return `${iv.toString("hex")}:${encrypted}`;
+    const authTag = cipher.getAuthTag();
+
+    return `gcm:${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted}`;
 }
 
 /**
- * Melakukan dekripsi teks terenkripsi AES-256-CBC
- * @param encryptedText Teks berformat iv:ciphertext
- * @returns Teks asli terdekripsi (atau teks input jika bukan format enkripsi / data lama)
+ * Melakukan dekripsi teks terenkripsi AES-256-GCM (baru) maupun AES-256-CBC (legacy).
+ * Kompatibel penuh dengan data lama berformat iv:ciphertext.
  */
 export function decrypt(encryptedText: string): string {
     if (!encryptedText) return "";
     try {
         const parts = encryptedText.split(":");
-        if (parts.length !== 2) {
-            // Jika format tidak sesuai (misalnya data lama sebelum dienkripsi), kembalikan aslinya
-            return encryptedText;
+
+        // Format baru: gcm:iv:authTag:ciphertext
+        if (parts.length === 4 && parts[0] === "gcm") {
+            const iv = Buffer.from(parts[1], "hex");
+            const authTag = Buffer.from(parts[2], "hex");
+            const encrypted = parts[3];
+            const decipher = crypto.createDecipheriv(GCM_ALGORITHM, KEY, iv);
+            decipher.setAuthTag(authTag);
+            let decrypted = decipher.update(encrypted, "hex", "utf8");
+            decrypted += decipher.final("utf8");
+            return decrypted;
         }
-        
-        const iv = Buffer.from(parts[0], "hex");
-        const encrypted = parts[1];
-        const decipher = crypto.createDecipheriv(ALGORITHM, KEY, iv);
-        let decrypted = decipher.update(encrypted, "hex", "utf8");
-        decrypted += decipher.final("utf8");
-        
-        return decrypted;
-    } catch (err) {
-        // Fallback jika terjadi error parsing (misal data plain text yang kebetulan berisi titik dua)
+
+        // Format legacy: iv:ciphertext (AES-256-CBC)
+        if (parts.length === 2 && parts[0].length === CBC_IV_LENGTH * 2) {
+            const iv = Buffer.from(parts[0], "hex");
+            const encrypted = parts[1];
+            const decipher = crypto.createDecipheriv(LEGACY_ALGORITHM, KEY, iv);
+            let decrypted = decipher.update(encrypted, "hex", "utf8");
+            decrypted += decipher.final("utf8");
+            return decrypted;
+        }
+
+        // Data plain text lama sebelum enkripsi
+        return encryptedText;
+    } catch {
         return encryptedText;
     }
 }

@@ -15,7 +15,9 @@ export default function AdminDashboard() {
         total: 0,
         menunggu: 0,
         proses: 0,
-        selesai: 0
+        selesai: 0,
+        ditolak: 0,
+        overdue: 0,
     });
     const [laporan, setLaporan] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -46,12 +48,14 @@ export default function AdminDashboard() {
         { title: "Menunggu", value: stats.menunggu, icon: Clock, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-100", label: "Butuh Respon" },
         { title: "Diproses", value: stats.proses, icon: TrendingUp, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-100", label: "Sedang Ditangani" },
         { title: "Selesai", value: stats.selesai, icon: CheckCircle2, color: "text-green-600", bg: "bg-green-50", border: "border-green-100", label: "Tuntas" },
+        { title: "Melewati SLA", value: stats.overdue ?? 0, icon: AlertCircle, color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-100", label: "Prioritas Tinggi" },
+        { title: "Ditolak", value: stats.ditolak ?? 0, icon: BarChart3, color: "text-slate-600", bg: "bg-slate-100", border: "border-slate-200", label: "Tidak Memenuhi Syarat" },
     ];
 
     return (
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {statCards.map((item) => (
                     <Card key={item.title} className={`border-none shadow-sm hover:shadow-md transition-all group overflow-hidden relative`}>
                         <div className={`absolute top-0 left-0 w-1 h-full ${item.color.replace('text', 'bg')}`} />
