@@ -57,6 +57,9 @@ export async function updateReportStatus(id: string, newStatus: any, notes: stri
     if (role === "asn" && current.opd_id !== opdId) {
         throw new Error("Unauthorized: Anda tidak berhak mengubah laporan dari OPD lain.");
     }
+    if (current.status === newStatus) {
+        throw new Error("Status tersebut sedang aktif. Pilih status lain yang belum digunakan.");
+    }
 
     const updated = await prisma.laporan.update({
         where: { id },

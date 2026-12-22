@@ -51,10 +51,43 @@ const STATUS_NOTE_TEMPLATES: Record<string, string[]> = {
     ],
 };
 
+const STATUS_OPTIONS = [
+    { value: "menunggu", label: "Menunggu" },
+    { value: "verifikasi", label: "Verifikasi" },
+    { value: "klarifikasi", label: "Klarifikasi" },
+    { value: "proses", label: "Diproses" },
+    { value: "selesai", label: "Selesai" },
+    { value: "ditolak", label: "Ditolak" },
+];
+
 export default function AdminReportDetail({ report, currentUserId, currentUserRole }: { report: any, currentUserId: string, currentUserRole: string }) {
-    const [status, setStatus] = useState(report.status);
-    const [statusNotes, setStatusNotes] = useState("");
+    const usedStatuses = new Set<string>([
+        report.status,
+        ...(report.riwayat || []).flatMap((item: any) =>
+            item.status_lama !== item.status_baru ? [item.status_lama, item.status_baru] : [item.status_baru]
+        ),
+    ]);
+
+    const nextAvailableStatus =
+        STATUS_OPTIONS.find((opt) => !usedStatuses.has(opt.value))?.value || report.status;
+
+    const [status, setStatus] = useState(nextAvailableStatus);
+    const [statusNotes, setStatusNotes] = useState(
+        nextAvailableStatus !== report.status ? (STATUS_NOTE_TEMPLATES[nextAvailableStatus]?.[0] || "") : ""
+    );
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+    useEffect(() => {
+        const currentUsed = new Set<string>([
+            report.status,
+            ...(report.riwayat || []).flatMap((item: any) =>
+                item.status_lama !== item.status_baru ? [item.status_lama, item.status_baru] : [item.status_baru]
+            ),
+        ]);
+        const nextOpt = STATUS_OPTIONS.find((opt) => !currentUsed.has(opt.value))?.value || report.status;
+        setStatus(nextOpt);
+        setStatusNotes(nextOpt !== report.status ? (STATUS_NOTE_TEMPLATES[nextOpt]?.[0] || "") : "");
+    }, [report.id, report.status, report.riwayat?.length]);
 
     const allTemplateStrings = new Set(Object.values(STATUS_NOTE_TEMPLATES).flat());
 
@@ -536,18 +569,22 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
     };
 
     const handleUpdateStatus = async () => {
-        if (!statusNotes) {
+        if (usedStatuses.has(status)) {
+            toast.error("Status tersebut sudah dipilih sebelumnya. Pilih status lain yang belum digunakan.");
+            return;
+        }
+        if (!statusNotes.trim()) {
             toast.error("Harap isi catatan perubahan status");
             return;
         }
         setIsUpdatingStatus(true);
         try {
-            await updateReportStatus(report.id, status, statusNotes);
+            await updateReportStatus(report.id, status, statusNotes.trim());
             toast.success("Status laporan berhasil diperbarui");
             setStatusNotes("");
             router.refresh();
-        } catch (error) {
-            toast.error("Gagal memperbarui status");
+        } catch (error: any) {
+            toast.error(error?.message || "Gagal memperbarui status");
         } finally {
             setIsUpdatingStatus(false);
         }
@@ -796,12 +833,16 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="menunggu">Menunggu</SelectItem>
-                                    <SelectItem value="verifikasi">Verifikasi</SelectItem>
-                                    <SelectItem value="klarifikasi">Klarifikasi</SelectItem>
-                                    <SelectItem value="proses">Diproses</SelectItem>
-                                    <SelectItem value="selesai">Selesai</SelectItem>
-                                    <SelectItem value="ditolak">Ditolak</SelectItem>
+                                    {STATUS_OPTIONS.map((opt) => {
+                                        const isCurrent = opt.value === report.status;
+                                        const isUsed = usedStatuses.has(opt.value);
+                                        return (
+                                            <SelectItem key={opt.value} value={opt.value} disabled={isUsed}>
+                                                {opt.label}
+                                                {isCurrent ? " (Saat ini)" : isUsed ? " (Sudah dilalui)" : ""}
+                                            </SelectItem>
+                                        );
+                                    })}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -846,8 +887,16 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                                 Catatan ini ikut dikirim ke WhatsApp pelapor. Pastikan tidak mencantumkan data rahasia internal.
                             </p>
                         </div>
-                        <Button className="w-full" onClick={handleUpdateStatus} disabled={isUpdatingStatus}>
-                            {isUpdatingStatus ? "Memperbarui..." : "Update Status"}
+                        <Button
+                            className="w-full"
+                            onClick={handleUpdateStatus}
+                            disabled={isUpdatingStatus || usedStatuses.has(status)}
+                        >
+                            {isUpdatingStatus
+                                ? "Memperbarui..."
+                                : usedStatuses.has(status)
+                                    ? "Semua Status Sudah Digunakan"
+                                    : "Update Status"}
                         </Button>
                     </CardContent>
                 </Card>
