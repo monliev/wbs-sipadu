@@ -326,35 +326,78 @@ export default function AdminReportDetail({ report, currentUserId, currentUserRo
                 }
             }
 
+            // Jika ada lampiran PDF, gabungkan langsung seluruh halamannya ke dalam file cetak
             if (pdfAttachments.length > 0) {
-                doc.addPage();
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(10);
-                doc.text("DAFTAR LAMPIRAN DOKUMEN PDF (TERPISAH)", 15, 16);
-                doc.setFont("helvetica", "normal");
-                doc.setFontSize(8.5);
-                doc.text(
-                    "Lampiran berformat PDF tidak digabung otomatis ke dalam halaman cetak ini. Silakan unduh dan lampirkan secara fisik dari panel SIPADU:",
-                    15,
-                    23,
-                    { maxWidth: 180 }
-                );
-                autoTable(doc, {
-                    startY: 32,
-                    head: [["NO", "NAMA FILE PDF", "UKURAN"]],
-                    body: pdfAttachments.map((file: any, idx: number) => [
-                        idx + 1,
-                        file.nama_file || "-",
-                        `${((file.ukuran_bytes || 0) / 1024).toFixed(1)} KB`,
-                    ]),
-                    theme: "grid",
-                    headStyles: { fillColor: [248, 250, 252], textColor: [15, 23, 42], lineColor: [148, 163, 184], lineWidth: 0.2, fontSize: 8.5 },
-                    styles: { fontSize: 8.5, cellPadding: 2.5 },
-                    columnStyles: { 0: { cellWidth: 14, halign: "center" } },
-                });
-            }
+                const { PDFDocument } = await import("pdf-lib");
+                const basePdfBytes = doc.output("arraybuffer");
+                const mergedPdf = await PDFDocument.load(basePdfBytes);
+                const failedPdfs: any[] = [];
 
-            doc.save(`Disposisi_${report.kode}.pdf`);
+                for (const file of pdfAttachments) {
+                    try {
+                        const res = await fetch(file.url_storage);
+                        if (!res.ok) {
+                            failedPdfs.push(file);
+                            continue;
+                        }
+                        const pdfBytes = await res.arrayBuffer();
+                        const srcPdf = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+                        const copiedPages = await mergedPdf.copyPages(srcPdf, srcPdf.getPageIndices());
+                        for (const page of copiedPages) {
+                            mergedPdf.addPage(page);
+                        }
+                    } catch (pdfErr) {
+                        console.error("Gagal menggabungkan lampiran PDF:", file.nama_file, pdfErr);
+                        failedPdfs.push(file);
+                    }
+                }
+
+                if (failedPdfs.length > 0) {
+                    const fallbackDoc = new jsPDF() as any;
+                    fallbackDoc.setFont("helvetica", "bold");
+                    fallbackDoc.setFontSize(10);
+                    fallbackDoc.text("LAMPIRAN PDF YANG GAGAL DIGABUNG OTOMATIS", 15, 16);
+                    fallbackDoc.setFont("helvetica", "normal");
+                    fallbackDoc.setFontSize(8.5);
+                    fallbackDoc.text(
+                        "File berikut gagal dibaca atau terenkripsi. Silakan unduh dan lampirkan secara manual dari panel SIPADU:",
+                        15,
+                        23,
+                        { maxWidth: 180 }
+                    );
+                    autoTable(fallbackDoc, {
+                        startY: 32,
+                        head: [["NO", "NAMA FILE PDF", "UKURAN"]],
+                        body: failedPdfs.map((file: any, idx: number) => [
+                            idx + 1,
+                            file.nama_file || "-",
+                            `${((file.ukuran_bytes || 0) / 1024).toFixed(1)} KB`,
+                        ]),
+                        theme: "grid",
+                        headStyles: { fillColor: [248, 250, 252], textColor: [15, 23, 42], lineColor: [148, 163, 184], lineWidth: 0.2, fontSize: 8.5 },
+                        styles: { fontSize: 8.5, cellPadding: 2.5 },
+                        columnStyles: { 0: { cellWidth: 14, halign: "center" } },
+                    });
+                    const fallbackPdf = await PDFDocument.load(fallbackDoc.output("arraybuffer"));
+                    const fallbackPages = await mergedPdf.copyPages(fallbackPdf, fallbackPdf.getPageIndices());
+                    for (const page of fallbackPages) {
+                        mergedPdf.addPage(page);
+                    }
+                }
+
+                const mergedBytes = await mergedPdf.save();
+                const blob = new Blob([new Uint8Array(mergedBytes)], { type: "application/pdf" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `Disposisi_${report.kode}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } else {
+                doc.save(`Disposisi_${report.kode}.pdf`);
+            }
             toast.success("PDF Lembar Penerusan ke Pimpinan berhasil diunduh.");
         } catch (err) {
             console.error(err);
